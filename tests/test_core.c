@@ -33,9 +33,20 @@ static void write_file(const char *path, size_t bytes)
     fclose(f);
 }
 
+/* Dossier de test dans le dossier temporaire du système, jamais dans le
+ * dossier courant (qui peut être la racine du projet, depuis un IDE). */
 static void temp_dir(char *out, size_t cap, const char *name)
 {
-    snprintf(out, cap, "kondo-test-%d-%s", (int)get_pid(), name);
+    const char *base = getenv("TMPDIR");
+    if (base == NULL || base[0] == '\0') {
+        base = getenv("TEMP");
+    }
+    if (base == NULL || base[0] == '\0') {
+        base = ".";
+    }
+    size_t n = strlen(base);
+    const char *sep = (n > 0 && (base[n - 1] == '/' || base[n - 1] == '\\')) ? "" : SEP;
+    snprintf(out, cap, "%s%skondo-test-%d-%s", base, sep, (int)get_pid(), name);
     munit_assert_int(make_dir(out), ==, 0);
 }
 
