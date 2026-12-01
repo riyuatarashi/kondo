@@ -1,0 +1,407 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- Liste principale (maquette 01), tranche 1. -->
+<interface>
+  <requires lib="gtk" version="4.12"/>
+  <template class="KondoWindow" parent="GtkApplicationWindow">
+    <property name="title">Kondo</property>
+    <property name="default-width">1280</property>
+    <property name="default-height">800</property>
+
+    <!-- Barre de titre intégrée (ADR-020) -->
+    <property name="titlebar">
+      <object class="GtkHeaderBar" id="header">
+        <child type="start">
+          <object class="GtkLabel">
+            <property name="label">Kondo</property>
+            <style><class name="app-title"/></style>
+          </object>
+        </child>
+        <property name="title-widget">
+          <object class="GtkBox" id="search_box">
+            <property name="width-request">560</property>
+            <property name="valign">center</property>
+            <property name="spacing">8</property>
+            <style><class name="search"/></style>
+            <child>
+              <object class="GtkImage">
+                <property name="icon-name">kondo-search-symbolic</property>
+                <style><class name="dim"/></style>
+              </object>
+            </child>
+            <child>
+              <object class="GtkText" id="search_text">
+                <property name="hexpand">true</property>
+                <property name="placeholder-text" translatable="yes">Rechercher un logiciel, un éditeur…</property>
+                <signal name="changed" handler="on_search_changed" swapped="yes"/>
+              </object>
+            </child>
+            <child>
+              <object class="GtkLabel" id="shortcut_label">
+                <property name="valign">center</property>
+                <style><class name="kbd"/></style>
+              </object>
+            </child>
+          </object>
+        </property>
+        <child type="end">
+          <object class="GtkButton">
+            <property name="icon-name">kondo-settings-symbolic</property>
+            <property name="sensitive">false</property>
+            <property name="tooltip-text" translatable="yes">Bientôt disponible</property>
+            <style><class name="flat"/><class name="header-button"/></style>
+          </object>
+        </child>
+      </object>
+    </property>
+
+    <child>
+      <object class="GtkBox">
+        <property name="orientation">vertical</property>
+        <child>
+          <object class="GtkBox">
+            <property name="vexpand">true</property>
+
+            <!-- Panneau latéral : provenances (F1.2) -->
+            <child>
+              <object class="GtkBox">
+                <property name="orientation">vertical</property>
+                <property name="width-request">240</property>
+                <style><class name="sidebar"/></style>
+                <child>
+                  <object class="GtkListBox" id="nav_list">
+                    <property name="selection-mode">single</property>
+                    <signal name="row-selected" handler="on_nav_selected" swapped="yes"/>
+                    <style><class name="nav"/></style>
+                    <child>
+                      <object class="GtkListBoxRow" id="nav_all">
+                        <child>
+                          <object class="GtkBox">
+                            <property name="spacing">12</property>
+                            <child>
+                              <object class="GtkImage">
+                                <property name="icon-name">kondo-layout-grid-symbolic</property>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="GtkLabel">
+                                <property name="label" translatable="yes">Tous les logiciels</property>
+                                <property name="hexpand">true</property>
+                                <property name="xalign">0</property>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="GtkLabel" id="count_all">
+                                <style><class name="count"/></style>
+                              </object>
+                            </child>
+                          </object>
+                        </child>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkListBoxRow">
+                        <property name="selectable">false</property>
+                        <property name="activatable">false</property>
+                        <property name="focusable">false</property>
+                        <style><class name="nav-section"/></style>
+                        <child>
+                          <object class="GtkLabel">
+                            <property name="label" translatable="yes">Provenance</property>
+                            <property name="xalign">0</property>
+                          </object>
+                        </child>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkListBoxRow" id="nav_source">
+                        <child>
+                          <object class="GtkBox">
+                            <property name="spacing">12</property>
+                            <child>
+                              <object class="GtkImage">
+                                <property name="icon-name">kondo-monitor-symbolic</property>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="GtkLabel" id="source_label">
+                                <property name="hexpand">true</property>
+                                <property name="xalign">0</property>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="GtkLabel" id="count_source">
+                                <style><class name="count"/></style>
+                              </object>
+                            </child>
+                          </object>
+                        </child>
+                      </object>
+                    </child>
+                  </object>
+                </child>
+              </object>
+            </child>
+
+            <!-- Contenu -->
+            <child>
+              <object class="GtkOverlay">
+                <property name="hexpand">true</property>
+                <child>
+                  <object class="GtkBox">
+                    <property name="orientation">vertical</property>
+                    <style><class name="content"/></style>
+
+                    <child>
+                      <object class="GtkLabel" id="title_label">
+                        <property name="xalign">0</property>
+                        <property name="label" translatable="yes">Tous les logiciels</property>
+                        <style><class name="page-title"/></style>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkLabel" id="summary_label">
+                        <property name="xalign">0</property>
+                        <property name="use-markup">true</property>
+                        <style><class name="summary"/></style>
+                      </object>
+                    </child>
+
+                    <!-- Filtres rapides, composants système, tri -->
+                    <child>
+                      <object class="GtkBox">
+                        <property name="spacing">8</property>
+                        <style><class name="filters"/></style>
+                        <child>
+                          <object class="GtkToggleButton" id="chip_all">
+                            <property name="active">true</property>
+                            <signal name="toggled" handler="on_chip_toggled" swapped="yes"/>
+                            <style><class name="chip"/></style>
+                            <child>
+                              <object class="GtkBox">
+                                <property name="spacing">6</property>
+                                <child>
+                                  <object class="GtkLabel">
+                                    <property name="label" translatable="yes">Tous</property>
+                                  </object>
+                                </child>
+                                <child>
+                                  <object class="GtkLabel" id="chip_all_count">
+                                    <style><class name="count"/></style>
+                                  </object>
+                                </child>
+                              </object>
+                            </child>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkToggleButton" id="chip_big">
+                            <property name="group">chip_all</property>
+                            <signal name="toggled" handler="on_chip_toggled" swapped="yes"/>
+                            <style><class name="chip"/></style>
+                            <child>
+                              <object class="GtkBox">
+                                <property name="spacing">6</property>
+                                <child>
+                                  <object class="GtkImage">
+                                    <property name="icon-name">kondo-trending-up-symbolic</property>
+                                  </object>
+                                </child>
+                                <child>
+                                  <object class="GtkLabel">
+                                    <property name="label" translatable="yes">Plus de 1 Go</property>
+                                  </object>
+                                </child>
+                                <child>
+                                  <object class="GtkLabel" id="chip_big_count">
+                                    <style><class name="count"/></style>
+                                  </object>
+                                </child>
+                              </object>
+                            </child>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkBox">
+                            <property name="hexpand">true</property>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkSwitch" id="system_switch">
+                            <property name="valign">center</property>
+                            <signal name="state-set" handler="on_system_state_set" swapped="yes"/>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkLabel">
+                            <property name="label" translatable="yes">Afficher les composants système</property>
+                            <property name="mnemonic-widget">system_switch</property>
+                            <style><class name="dim"/></style>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkLabel">
+                            <property name="label" translatable="yes">Trier par</property>
+                            <property name="margin-start">16</property>
+                            <style><class name="dim"/></style>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkDropDown" id="sort_dropdown">
+                            <signal name="notify::selected" handler="on_sort_dropdown_changed" swapped="yes"/>
+                            <property name="model">
+                              <object class="GtkStringList">
+                                <items>
+                                  <item translatable="yes">Nom</item>
+                                  <item translatable="yes">Taille</item>
+                                  <item translatable="yes">Éditeur</item>
+                                  <item translatable="yes">Installé le</item>
+                                  <item translatable="yes">Dernière utilisation</item>
+                                </items>
+                              </object>
+                            </property>
+                            <style><class name="sort"/></style>
+                          </object>
+                        </child>
+                      </object>
+                    </child>
+
+                    <!-- En-têtes de colonnes -->
+                    <child>
+                      <object class="GtkBox" id="list_header">
+                        <style><class name="list-header"/></style>
+                        <child>
+                          <object class="GtkCheckButton" id="select_all">
+                            <property name="tooltip-text" translatable="yes">Tout sélectionner</property>
+                            <signal name="toggled" handler="on_select_all_toggled" swapped="yes"/>
+                            <style><class name="col-check"/></style>
+                          </object>
+                        </child>
+                      </object>
+                    </child>
+
+                    <child>
+                      <object class="GtkStack" id="list_stack">
+                        <property name="vexpand">true</property>
+                        <child>
+                          <object class="GtkStackPage">
+                            <property name="name">loading</property>
+                            <property name="child">
+                              <object class="GtkBox">
+                                <property name="orientation">vertical</property>
+                                <property name="spacing">12</property>
+                                <property name="valign">center</property>
+                                <child>
+                                  <object class="GtkSpinner">
+                                    <property name="spinning">true</property>
+                                  </object>
+                                </child>
+                                <child>
+                                  <object class="GtkLabel">
+                                    <property name="label" translatable="yes">Kondo fait l’inventaire de tes logiciels…</property>
+                                    <style><class name="dim"/></style>
+                                  </object>
+                                </child>
+                              </object>
+                            </property>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkStackPage">
+                            <property name="name">list</property>
+                            <property name="child">
+                              <object class="GtkScrolledWindow">
+                                <property name="hscrollbar-policy">never</property>
+                                <child>
+                                  <object class="GtkListView" id="list_view">
+                                    <style><class name="apps"/></style>
+                                  </object>
+                                </child>
+                              </object>
+                            </property>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkStackPage">
+                            <property name="name">empty</property>
+                            <property name="child">
+                              <object class="GtkLabel" id="empty_label">
+                                <property name="valign">center</property>
+                                <property name="wrap">true</property>
+                                <style><class name="dim"/></style>
+                              </object>
+                            </property>
+                          </object>
+                        </child>
+                      </object>
+                    </child>
+                  </object>
+                </child>
+
+                <!-- Barre de sélection (F2.3) -->
+                <child type="overlay">
+                  <object class="GtkRevealer" id="selection_revealer">
+                    <property name="halign">center</property>
+                    <property name="valign">end</property>
+                    <property name="transition-type">slide-up</property>
+                    <child>
+                      <object class="GtkBox">
+                        <property name="spacing">16</property>
+                        <style><class name="selection-bar"/></style>
+                        <child>
+                          <object class="GtkLabel" id="selection_label">
+                            <property name="use-markup">true</property>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkSeparator">
+                            <property name="orientation">vertical</property>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkButton">
+                            <property name="label" translatable="yes">Tout désélectionner</property>
+                            <signal name="clicked" handler="on_unselect_all" swapped="yes"/>
+                            <style><class name="flat"/></style>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkButton" id="uninstall_button">
+                            <property name="sensitive">false</property>
+                            <property name="tooltip-text" translatable="yes">Bientôt disponible</property>
+                            <style><class name="primary"/></style>
+                            <child>
+                              <object class="GtkBox">
+                                <property name="spacing">8</property>
+                                <child>
+                                  <object class="GtkImage">
+                                    <property name="icon-name">kondo-trash-2-symbolic</property>
+                                  </object>
+                                </child>
+                                <child>
+                                  <object class="GtkLabel" id="uninstall_label"/>
+                                </child>
+                              </object>
+                            </child>
+                          </object>
+                        </child>
+                      </object>
+                    </child>
+                  </object>
+                </child>
+              </object>
+            </child>
+          </object>
+        </child>
+
+        <!-- Version, seule sur sa ligne (F8.2) -->
+        <child>
+          <object class="GtkLabel" id="version_label">
+            <property name="xalign">1</property>
+            <style><class name="version"/></style>
+          </object>
+        </child>
+      </object>
+    </child>
+  </template>
+</interface>

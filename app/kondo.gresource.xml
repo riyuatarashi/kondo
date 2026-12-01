@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<gresources>
+  <gresource prefix="/io/github/riyuatarashi/Kondo">
+    <file preprocess="xml-stripblanks">ui/window.ui</file>
+    <file>style/kondo.css</file>
+    <file alias="fonts/Inter-Regular.ttf">data/fonts/Inter-Regular.ttf</file>
+    <file alias="fonts/Inter-Medium.ttf">data/fonts/Inter-Medium.ttf</file>
+    <file alias="fonts/Inter-SemiBold.ttf">data/fonts/Inter-SemiBold.ttf</file>
+    <file alias="icons/scalable/actions/kondo-search-symbolic.svg">data/icons/search.svg</file>
+    <file alias="icons/scalable/actions/kondo-settings-symbolic.svg">data/icons/settings.svg</file>
+    <file alias="icons/scalable/actions/kondo-layout-grid-symbolic.svg">data/icons/layout-grid.svg</file>
+    <file alias="icons/scalable/actions/kondo-monitor-symbolic.svg">data/icons/monitor.svg</file>
+    <file alias="icons/scalable/actions/kondo-store-symbolic.svg">data/icons/store.svg</file>
+    <file alias="icons/scalable/actions/kondo-gamepad-2-symbolic.svg">data/icons/gamepad-2.svg</file>
+    <file alias="icons/scalable/actions/kondo-lock-symbolic.svg">data/icons/lock.svg</file>
+    <file alias="icons/scalable/actions/kondo-trending-up-symbolic.svg">data/icons/trending-up.svg</file>
+    <file alias="icons/scalable/actions/kondo-arrow-down-symbolic.svg">data/icons/arrow-down.svg</file>
+    <file alias="icons/scalable/actions/kondo-arrow-up-symbolic.svg">data/icons/arrow-up.svg</file>
+    <file alias="icons/scalable/actions/kondo-chevron-down-symbolic.svg">data/icons/chevron-down.svg</file>
+    <file alias="icons/scalable/actions/kondo-triangle-alert-symbolic.svg">data/icons/triangle-alert.svg</file>
+    <file alias="icons/scalable/actions/kondo-trash-2-symbolic.svg">data/icons/trash-2.svg</file>
+    <file alias="icons/scalable/actions/kondo-check-symbolic.svg">data/icons/check.svg</file>
+    <file alias="icons/scalable/actions/kondo-x-symbolic.svg">data/icons/x.svg</file>
+    <file alias="icons/scalable/actions/kondo-package-symbolic.svg">data/icons/package.svg</file>
+  </gresource>
+</gresources>

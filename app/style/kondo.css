@@ -1,0 +1,346 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Feuille de style de Kondo (ADR-016, ADR-019) : rendu des maquettes basse
+ * fidélité, en gris. Les couleurs définitives viendront en phase de design. */
+
+@define-color kd_bg #ffffff;
+@define-color kd_bg_soft #fafafa;
+@define-color kd_bg_hover #f5f5f5;
+@define-color kd_border #e5e5e5;
+@define-color kd_border_strong #d4d4d4;
+@define-color kd_text #171717;
+@define-color kd_text_dim #737373;
+@define-color kd_text_faint #a3a3a3;
+@define-color kd_primary #262626;
+@define-color kd_on_primary #ffffff;
+
+/* ---------- Base ---------- */
+
+window {
+  background: @kd_bg;
+  color: @kd_text;
+  font-family: "Inter", sans-serif;
+  font-size: 14px;
+}
+
+.dim { color: @kd_text_dim; }
+
+/* ---------- Barre de titre intégrée (ADR-020) ---------- */
+
+headerbar {
+  background: @kd_bg;
+  box-shadow: none;
+  border-bottom: 1px solid @kd_border;
+  min-height: 56px;
+  padding: 0 12px 0 16px;
+}
+
+headerbar .app-title {
+  font-size: 16px;
+  font-weight: 600;
+  margin: 0 8px;
+}
+
+.search {
+  border: 1px solid @kd_border;
+  border-radius: 8px;
+  background: @kd_bg;
+  min-height: 38px;
+  padding: 0 8px 0 12px;
+}
+
+.search:focus-within {
+  border-color: @kd_text_dim;
+}
+
+.search text {
+  background: none;
+  font-size: 14px;
+}
+
+.search text > placeholder {
+  color: @kd_text_faint;
+}
+
+.kbd {
+  font-size: 12px;
+  color: @kd_text_dim;
+  border: 1px solid @kd_border;
+  border-radius: 4px;
+  padding: 1px 6px;
+}
+
+.header-button {
+  min-width: 36px;
+  min-height: 36px;
+  color: @kd_text_dim;
+}
+
+/* Pastilles de fenêtre à la manière de macOS (ADR-020, F8.5). */
+window.mac windowcontrols {
+  margin: 22px 0;
+}
+
+window.mac windowcontrols > button {
+  min-width: 12px;
+  min-height: 12px;
+  -gtk-icon-size: 8px;
+  padding: 0;
+  margin: 0 4px;
+  border-radius: 999px;
+  border: none;
+  box-shadow: none;
+}
+
+window.mac windowcontrols > button > image {
+  opacity: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  min-height: 0;
+  -gtk-icon-size: 8px;
+}
+
+window.mac windowcontrols > button:hover > image {
+  opacity: 0.6;
+}
+
+window.mac windowcontrols > button.close { background: #ff5f57; }
+window.mac windowcontrols > button.minimize { background: #febc2e; }
+window.mac windowcontrols > button.maximize { background: #28c840; }
+
+/* ---------- Panneau latéral ---------- */
+
+.sidebar {
+  background: @kd_bg_soft;
+  border-right: 1px solid @kd_border;
+  padding: 16px 12px;
+}
+
+.nav {
+  background: none;
+}
+
+.nav > row {
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  margin-bottom: 2px;
+  color: @kd_text_dim;
+}
+
+.nav > row:hover {
+  background: @kd_bg_hover;
+}
+
+.nav > row:selected {
+  background: @kd_bg;
+  border-color: @kd_border;
+  color: @kd_text;
+}
+
+.nav > row.nav-section {
+  padding: 16px 10px 6px;
+  font-size: 13px;
+  color: @kd_text_dim;
+}
+
+.nav > row.nav-section:hover {
+  background: none;
+}
+
+.count {
+  font-size: 13px;
+  color: @kd_text_faint;
+}
+
+/* ---------- Contenu ---------- */
+
+.content {
+  padding: 32px 32px 0 32px;
+}
+
+.page-title {
+  font-size: 24px;
+  font-weight: 600;
+}
+
+.summary {
+  margin-top: 4px;
+  color: @kd_text_dim;
+}
+
+.filters {
+  margin: 24px 0 12px;
+}
+
+.chip {
+  border: 1px solid @kd_border;
+  border-radius: 999px;
+  background: @kd_bg;
+  padding: 6px 14px;
+  min-height: 0;
+  box-shadow: none;
+  color: @kd_text_dim;
+}
+
+.chip:checked {
+  border-color: @kd_text;
+  color: @kd_text;
+  background: @kd_bg;
+}
+
+.chip .count { color: @kd_text_faint; }
+
+dropdown.sort > button {
+  background: none;
+  border: none;
+  box-shadow: none;
+  padding: 4px 6px;
+  font-weight: 500;
+  color: @kd_text;
+}
+
+/* ---------- Liste (maquette 01) ---------- */
+
+.list-header {
+  border-bottom: 1px solid @kd_border;
+  min-height: 40px;
+  font-size: 13px;
+  color: @kd_text_dim;
+}
+
+.col-check {
+  padding-left: 12px;
+}
+
+.col-head {
+  padding: 0;
+  min-height: 0;
+  font-weight: 400;
+  color: @kd_text_dim;
+  background: none;
+}
+
+.col-head:hover { color: @kd_text; }
+
+listview.apps {
+  background: none;
+  padding-bottom: 88px; /* place réservée à la barre de sélection (F2.3) */
+}
+
+listview.apps > row {
+  padding: 0;
+  border-bottom: 1px solid @kd_border;
+  background: none;
+}
+
+listview.apps > row:hover {
+  background: @kd_bg_soft;
+}
+
+listview.apps > row:focus-visible {
+  outline: 2px solid @kd_text_dim;
+  outline-offset: -2px;
+}
+
+.app-row {
+  min-height: 56px;
+}
+
+.app-icon {
+  min-width: 32px;
+  min-height: 32px;
+  margin-right: 12px;
+  border-radius: 8px;
+  border: 1px solid @kd_border;
+  background: @kd_bg_soft;
+}
+
+.app-icon .initial {
+  font-size: 13px;
+  font-weight: 500;
+  color: @kd_text_dim;
+}
+
+.app-name {
+  font-weight: 500;
+}
+
+.app-publisher {
+  font-size: 12px;
+  color: @kd_text_dim;
+}
+
+.cell { color: @kd_text; }
+
+.size {
+  font-weight: 500;
+}
+
+.size.estimated {
+  font-weight: 400;
+  color: @kd_text_dim;
+}
+
+.estimate {
+  font-size: 11px;
+  color: @kd_text_faint;
+}
+
+checkbutton check {
+  min-width: 16px;
+  min-height: 16px;
+  border-radius: 4px;
+  border: 1px solid @kd_border_strong;
+  background: @kd_bg;
+  box-shadow: none;
+}
+
+checkbutton check:checked,
+checkbutton check:indeterminate {
+  background: @kd_text;
+  border-color: @kd_text;
+  color: @kd_on_primary;
+}
+
+/* ---------- Barre de sélection flottante (F2.3) ---------- */
+
+.selection-bar {
+  background: @kd_bg;
+  border: 1px solid @kd_border;
+  border-radius: 12px;
+  padding: 8px 8px 8px 20px;
+  margin-bottom: 24px;
+  box-shadow: 0 8px 24px alpha(black, 0.12);
+}
+
+.selection-bar separator {
+  margin: 6px 0;
+}
+
+.selection-bar button.flat {
+  color: @kd_text_dim;
+}
+
+button.primary {
+  background: @kd_primary;
+  color: @kd_on_primary;
+  border-radius: 8px;
+  padding: 8px 16px;
+  font-weight: 500;
+  box-shadow: none;
+}
+
+button.primary:disabled {
+  background: alpha(@kd_primary, 0.85);
+  color: alpha(@kd_on_primary, 0.85);
+}
+
+/* ---------- Version (F8.2) ---------- */
+
+.version {
+  font-size: 12px;
+  color: @kd_text_faint;
+  padding: 4px 16px 6px;
+  border-top: 1px solid @kd_border;
+}

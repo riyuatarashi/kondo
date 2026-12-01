@@ -1,0 +1,8 @@
+.DS_Store
+/build*/
+/builddir/
+.claude/settings.local.json
+*.swp
+
+# Notes de passation locales (liens privés)
+CLAUDE.md

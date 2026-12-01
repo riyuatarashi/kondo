@@ -1,0 +1,268 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the kondo package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: kondo\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-01 14:25+0100\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
+
+#. TRANSLATORS: taille en gigaoctets, par exemple « 40,2 Go »
+#: app/src/format.c:34
+#, c-format
+msgid "%s Go"
+msgstr ""
+
+#: app/src/format.c:38
+#, c-format
+msgid "%.0f Mo"
+msgstr ""
+
+#: app/src/format.c:40
+#, c-format
+msgid "%.0f Ko"
+msgstr ""
+
+#: app/src/format.c:58
+msgid "aujourd’hui"
+msgstr ""
+
+#: app/src/format.c:61
+msgid "hier"
+msgstr ""
+
+#: app/src/format.c:64
+#, c-format
+msgid "il y a %d jours"
+msgstr ""
+
+#: app/src/format.c:68
+#, c-format
+msgid "il y a %d semaine"
+msgid_plural "il y a %d semaines"
+msgstr[0] ""
+msgstr[1] ""
+
+#: app/src/format.c:71
+#, c-format
+msgid "il y a %d mois"
+msgstr ""
+
+#: app/src/format.c:74
+#, c-format
+msgid "il y a %d an"
+msgid_plural "il y a %d ans"
+msgstr[0] ""
+msgstr[1] ""
+
+#: app/src/format.c:80
+msgid "janv."
+msgstr ""
+
+#: app/src/format.c:80
+msgid "févr."
+msgstr ""
+
+#: app/src/format.c:80
+msgid "mars"
+msgstr ""
+
+#: app/src/format.c:80
+msgid "avr."
+msgstr ""
+
+#: app/src/format.c:80
+msgid "mai"
+msgstr ""
+
+#: app/src/format.c:80
+msgid "juin"
+msgstr ""
+
+#: app/src/format.c:81
+msgid "juil."
+msgstr ""
+
+#: app/src/format.c:81
+msgid "août"
+msgstr ""
+
+#: app/src/format.c:81
+msgid "sept."
+msgstr ""
+
+#: app/src/format.c:81
+msgid "oct."
+msgstr ""
+
+#: app/src/format.c:81
+msgid "nov."
+msgstr ""
+
+#: app/src/format.c:81
+msgid "déc."
+msgstr ""
+
+#: app/src/kondo-window.c:262
+#, c-format
+msgid "%u logiciel"
+msgid_plural "%u logiciels"
+msgstr[0] ""
+msgstr[1] ""
+
+#: app/src/kondo-window.c:265
+#, c-format
+msgid "<span weight=\"500\">%s</span> · %s au total"
+msgstr ""
+
+#: app/src/kondo-window.c:284
+#, c-format
+msgid "%u sélectionné"
+msgid_plural "%u sélectionnés"
+msgstr[0] ""
+msgstr[1] ""
+
+#: app/src/kondo-window.c:287
+#, c-format
+msgid "<span weight=\"500\">%s</span> · ≈ %s à libérer"
+msgstr ""
+
+#: app/src/kondo-window.c:290
+#, c-format
+msgid "Désinstaller %u logiciel"
+msgid_plural "Désinstaller %u logiciels"
+msgstr[0] ""
+msgstr[1] ""
+
+#: app/src/kondo-window.c:319
+#, c-format
+msgid "Aucun logiciel ne correspond à « %s »."
+msgstr ""
+
+#: app/src/kondo-window.c:321
+msgid "Aucun logiciel à afficher."
+msgstr ""
+
+#: app/src/kondo-window.c:495
+msgid "estimation"
+msgstr ""
+
+#: app/src/kondo-window.c:525
+msgid "Mac"
+msgstr ""
+
+#: app/src/kondo-window.c:525
+msgid "Windows"
+msgstr ""
+
+#: app/src/kondo-window.c:599 app/ui/window.ui:255
+msgid "Nom"
+msgstr ""
+
+#: app/src/kondo-window.c:604 app/ui/window.ui:110
+msgid "Provenance"
+msgstr ""
+
+#: app/src/kondo-window.c:607 app/ui/window.ui:256
+msgid "Taille"
+msgstr ""
+
+#: app/src/kondo-window.c:609 app/ui/window.ui:259
+msgid "Dernière utilisation"
+msgstr ""
+
+#: app/src/kondo-window.c:611 app/ui/window.ui:258
+msgid "Installé le"
+msgstr ""
+
+#: app/src/kondo-window.c:643 app/ui/window.ui:88 app/ui/window.ui:158
+msgid "Tous les logiciels"
+msgstr ""
+
+#: app/src/kondo-window.c:696
+msgid "Afficher les composants système ?"
+msgstr ""
+
+#: app/src/kondo-window.c:698
+msgid ""
+"D’autres logiciels en dépendent. Les supprimer peut empêcher des logiciels, "
+"des périphériques ou macOS de fonctionner."
+msgstr ""
+
+#: app/src/kondo-window.c:700
+msgid ""
+"D’autres logiciels en dépendent (pilotes, runtimes Visual C++ et .NET). Les "
+"supprimer peut empêcher des jeux, des pilotes ou Windows de démarrer."
+msgstr ""
+
+#: app/src/kondo-window.c:702
+msgid "Annuler"
+msgstr ""
+
+#: app/src/kondo-window.c:702
+msgid "Afficher"
+msgstr ""
+
+#: app/src/kondo-window.c:914
+#, c-format
+msgid "Kondo n’a pas pu lire la liste des logiciels : %s"
+msgstr ""
+
+#: app/src/kondo-window.c:1116
+msgid "Installés sur ce Mac"
+msgstr ""
+
+#: app/src/kondo-window.c:1116
+msgid "Installés sur Windows"
+msgstr ""
+
+#: app/ui/window.ui:35
+msgid "Rechercher un logiciel, un éditeur…"
+msgstr ""
+
+#: app/ui/window.ui:51 app/ui/window.ui:371
+msgid "Bientôt disponible"
+msgstr ""
+
+#: app/ui/window.ui:185
+msgid "Tous"
+msgstr ""
+
+#: app/ui/window.ui:212
+msgid "Plus de 1 Go"
+msgstr ""
+
+#: app/ui/window.ui:237
+msgid "Afficher les composants système"
+msgstr ""
+
+#: app/ui/window.ui:244
+msgid "Trier par"
+msgstr ""
+
+#: app/ui/window.ui:257
+msgid "Éditeur"
+msgstr ""
+
+#: app/ui/window.ui:275
+msgid "Tout sélectionner"
+msgstr ""
+
+#: app/ui/window.ui:301
+msgid "Kondo fait l’inventaire de tes logiciels…"
+msgstr ""
+
+#: app/ui/window.ui:363
+msgid "Tout désélectionner"
+msgstr ""

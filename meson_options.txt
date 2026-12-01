@@ -1,0 +1,1 @@
+option('app', type: 'boolean', value: true, description: 'Construire l\'application GTK (désactiver pour ne compiler que le cœur et ses tests)')
