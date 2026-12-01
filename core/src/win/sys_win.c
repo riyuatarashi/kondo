@@ -282,19 +282,37 @@ static kd_status walk(const wchar_t *dir, int64_t *total, const volatile int *ca
     return status;
 }
 
-/* Chemin UTF-16 préfixé par \\?\ pour dépasser MAX_PATH. */
+/* Chemin UTF-16 absolu préfixé par \\?\ pour dépasser MAX_PATH. Le préfixe
+ * n'accepte que des chemins absolus : le chemin est d'abord résolu. */
 static wchar_t *long_path(const char *path)
 {
     wchar_t *w = utf8_to_utf16(path);
     if (w == NULL) {
         return NULL;
     }
-    size_t n = wcslen(w) + 5;
-    wchar_t *l = malloc(n * sizeof *l);
-    if (l != NULL) {
-        swprintf(l, n, L"\\\\?\\%ls", w);
+    DWORD needed = GetFullPathNameW(w, 0, NULL, NULL);
+    wchar_t *full = needed ? malloc(needed * sizeof *full) : NULL;
+    if (full == NULL || GetFullPathNameW(w, needed, full, NULL) == 0) {
+        free(full);
+        free(w);
+        return NULL;
     }
     free(w);
+    if (wcsncmp(full, L"\\\\?\\", 4) == 0) {
+        return full; /* déjà préfixé */
+    }
+    /* Chemin réseau \\serveur\partage → \\?\UNC\serveur\partage */
+    int unc = full[0] == L'\\' && full[1] == L'\\';
+    size_t n = wcslen(full) + 8;
+    wchar_t *l = malloc(n * sizeof *l);
+    if (l != NULL) {
+        if (unc) {
+            swprintf(l, n, L"\\\\?\\UNC\\%ls", full + 2);
+        } else {
+            swprintf(l, n, L"\\\\?\\%ls", full);
+        }
+    }
+    free(full);
     return l;
 }
 
