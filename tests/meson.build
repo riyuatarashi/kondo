@@ -20,12 +20,17 @@ core_tests = [
   'size/fingerprint',
   'db/roundtrip',
   'inventory/load',
+  'leftovers/classify',
+  'leftovers/words',
+  'leftovers/safety',
+  'leftovers/personal-nested',
+  'leftovers/real',
 ]
 foreach name : core_tests
   test(name, test_core,
     args: ['/kondo/' + name],
     suite: 'core',
     protocol: 'exitcode',
-    timeout: 120,
+    timeout: 300,
   )
 endforeach

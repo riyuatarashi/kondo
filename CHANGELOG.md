@@ -14,6 +14,10 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 - Tri par nom, taille, éditeur, date d'installation ou dernière utilisation.
 - Sélection conservée entre les recherches, avec une barre qui indique l'espace à libérer.
 - Composants système masqués par défaut, affichables après confirmation.
-- Taille de la fenêtre mémorisée ; colonnes secondaires masquées sous 1280 px de large.
+- Taille de la fenêtre mémorisée, jamais sous 1280 × 800.
 - Boutons de fenêtre natifs sur macOS.
 - Raccourci Cmd , (Ctrl , sous Windows) et roue dentée reliés aux paramètres, inactifs tant que l'écran des paramètres n'existe pas.
+- Écran de revue de la corbeille : panneau qui glisse depuis la droite, restes de chaque logiciel analysés en arrière-plan dès qu'il est coché, classés Sûr, Probable ou Incertain, avec « Retirer », « Voir le détail » et Échap pour revenir.
+- Analyse des restes sur Windows (fichiers, registre, services, tâches planifiées, raccourcis) et sur macOS (~/Library, /Library, LaunchAgents et LaunchDaemons, outils d'aide, reçus de paquets, Dock), en lecture seule.
+- Garde-fous : jamais un emplacement système, un dossier général ou un élément partagé avec un autre logiciel installé ; données personnelles toujours listées et gardées par défaut, réglables pour tout le lot ou par logiciel.
+- Tailles mesurées sur macOS selon la place réellement occupée sur le disque.

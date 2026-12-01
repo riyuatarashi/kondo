@@ -9,6 +9,7 @@ core_src = files(
   'src/common/base.c',
   'src/common/db.c',
   'src/common/inventory.c',
+  'src/common/leftovers.c',
   'src/common/search.c',
 )
 core_deps = [sqlite]

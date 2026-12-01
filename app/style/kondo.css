@@ -13,6 +13,7 @@
 @define-color kd_text_subtle #a3a3a3;
 @define-color kd_accent #18181b;
 @define-color kd_on_accent #ffffff;
+@define-color kd_border_link #c4c4c4;
 
 /* ---------- Base ---------- */
 
@@ -433,4 +434,242 @@ button.primary:disabled {
   color: @kd_text_subtle;
   padding: 0 12px;
   border-top: 1px solid @kd_border;
+}
+
+/* ---------- Revue de la corbeille (maquette 02) ---------- */
+
+.rv-back {
+  padding: 4px 6px;
+  min-height: 0;
+  color: @kd_text_muted;
+  font-weight: 400;
+}
+
+.rv-back image {
+  -gtk-icon-size: 16px;
+}
+
+.rv-title {
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.rv-data-title {
+  font-weight: 500;
+}
+
+.rv-data-sub {
+  font-size: 12px;
+  color: @kd_text_muted;
+}
+
+.rv-seg {
+  padding: 3px;
+  border: 1px solid @kd_border;
+  border-radius: 8px;
+  background: @kd_chrome;
+}
+
+.rv-seg > button {
+  min-height: 28px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  box-shadow: none;
+  color: @kd_text_muted;
+  font-weight: 400;
+}
+
+.rv-seg > button:checked {
+  background: @kd_surface;
+  color: @kd_text;
+  font-weight: 500;
+  box-shadow: 0 1px 2px alpha(black, 0.08);
+}
+
+.review {
+  background: @kd_surface;
+}
+
+.rv-inner {
+  margin: 24px;
+}
+
+.rv-card {
+  border: 1px solid @kd_border;
+  border-radius: 12px;
+  background: @kd_surface;
+}
+
+.rv-card.rv-to-review {
+  border-color: @kd_text;
+}
+
+.rv-review-head {
+  padding: 16px 16px 12px;
+}
+
+.rv-alert {
+  -gtk-icon-size: 20px;
+}
+
+.rv-h2 {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.rv-muted {
+  color: @kd_text_muted;
+}
+
+.rv-row {
+  padding: 8px 16px;
+  border-top: 1px solid @kd_border;
+}
+
+.rv-row.item {
+  padding-left: 44px;
+}
+
+.rv-path {
+  font-size: 13px;
+}
+
+.rv-why {
+  font-size: 12px;
+  color: @kd_text_muted;
+}
+
+.rv-app {
+  font-size: 12px;
+  color: @kd_text_muted;
+}
+
+.rv-num {
+  color: @kd_text_muted;
+  font-feature-settings: "tnum";
+}
+
+.rv-app-head {
+  padding: 12px 16px;
+}
+
+.rv-icon {
+  min-width: 36px;
+  min-height: 36px;
+  border-radius: 8px;
+  border: 1px solid @kd_border;
+  background: @kd_chrome;
+}
+
+.rv-icon .initial {
+  font-weight: 500;
+  color: @kd_text_muted;
+}
+
+.rv-app-name {
+  font-weight: 600;
+}
+
+.rv-app-sub {
+  font-size: 12px;
+  color: @kd_text_muted;
+}
+
+.rv-app-size {
+  font-weight: 600;
+  font-feature-settings: "tnum";
+}
+
+.rv-select {
+  min-height: 30px;
+  padding: 0 4px 0 10px;
+  border: 1px solid @kd_border;
+  border-radius: 8px;
+  box-shadow: 0 1px 2px alpha(black, 0.05);
+  font-size: 13px;
+}
+
+.rv-select-key {
+  color: @kd_text_muted;
+}
+
+.rv-select dropdown > button {
+  background: none;
+  border: none;
+  box-shadow: none;
+  padding: 0 4px;
+  min-height: 28px;
+}
+
+.rv-group {
+  padding: 8px 16px;
+  border-top: 1px solid @kd_border;
+  background: @kd_chrome;
+}
+
+.rv-chevron {
+  min-width: 16px;
+  min-height: 16px;
+  padding: 0;
+  margin: 0 -4px;
+  color: @kd_text_subtle;
+}
+
+.rv-chevron image {
+  -gtk-icon-size: 16px;
+}
+
+.rv-safe-text {
+  color: @kd_text_muted;
+}
+
+.rv-link {
+  padding: 0 2px;
+  min-height: 0;
+  font-weight: 500;
+  color: @kd_text;
+}
+
+.rv-link label {
+  text-decoration-line: underline;
+  text-decoration-color: @kd_border_link;
+}
+
+.rv-button {
+  min-height: 30px;
+  padding: 0 10px;
+  border: 1px solid @kd_border;
+  border-radius: 8px;
+  background: @kd_surface;
+  box-shadow: 0 1px 2px alpha(black, 0.05);
+  font-weight: 500;
+  color: @kd_text;
+}
+
+.rv-footer {
+  min-height: 72px;
+  padding: 0 24px;
+  border-top: 1px solid @kd_border;
+  background: @kd_surface;
+}
+
+.rv-footer > button {
+  min-height: 36px;
+}
+
+.rv-pending {
+  font-weight: 500;
+}
+
+.rv-pending image {
+  -gtk-icon-size: 16px;
+}
+
+.rv-total {
+  font-size: 13px;
+  color: @kd_text_muted;
+  padding-left: 12px;
+  border-left: 1px solid @kd_border;
 }

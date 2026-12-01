@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Tests du cœur de Kondo (µnit).
+#include "internal.h"
 #include "kondo/kondo.h"
 #include "munit.h"
 
@@ -136,9 +137,13 @@ static MunitResult test_size(const MunitParameter params[], void *data)
     snprintf(path, sizeof path, "%s" SEP "sub" SEP "c.bin", root);
     write_file(path, 30);
 
-    int64_t total = -1;
+    /* La taille est l'espace occupé sur le disque (blocs entiers sur macOS) :
+     * au moins les 60 octets écrits, et exactement 3 fichiers. */
+    int64_t total = -1, files = -1;
     munit_assert_int(kd_size_measure(root, &total, NULL), ==, KD_OK);
-    munit_assert_int64(total, ==, 60);
+    munit_assert_int64(total, >=, 60);
+    munit_assert_int(kd_sys_size(root, &total, &files, NULL), ==, KD_OK);
+    munit_assert_int64(files, ==, 3);
 
     volatile int cancel = 1;
     munit_assert_int(kd_size_measure(root, &total, &cancel), ==, KD_ERR_CANCELLED);
@@ -165,9 +170,10 @@ static MunitResult test_size_never_follows_links(const MunitParameter params[], 
     snprintf(path, sizeof path, "%s/piege", root);
     munit_assert_int(symlink(abs_outside, path), ==, 0);
 
-    int64_t total = -1;
-    munit_assert_int(kd_size_measure(root, &total, NULL), ==, KD_OK);
-    munit_assert_int64(total, ==, 5);
+    /* Seul small.bin est compté : le lien vers big.bin n'est pas suivi. */
+    int64_t total = -1, files = -1;
+    munit_assert_int(kd_sys_size(root, &total, &files, NULL), ==, KD_OK);
+    munit_assert_int64(files, ==, 1);
     return MUNIT_OK;
 #endif
 }
@@ -246,6 +252,197 @@ static MunitResult test_inventory(const MunitParameter params[], void *data)
     return MUNIT_OK;
 }
 
+/* ---------- Restes (F3) ---------- */
+
+static kd_app fake_app(const char *name, const char *publisher, const char *location, const char *bundle)
+{
+    kd_app app = {0};
+    app.id = (char *)name;
+    app.name = (char *)name;
+    app.publisher = (char *)publisher;
+    app.location = (char *)location;
+    app.bundle_id = (char *)bundle;
+    app.declared_size = -1;
+    return app;
+}
+
+static void add(kd_candidate_list *list, kd_leftover_kind kind, kd_leftover_role role, const char *location,
+                const char *name, const char *parent)
+{
+    munit_assert_int(kd_candidate_add(list, kind, role, location, name, parent), ==, KD_OK);
+}
+
+/* Le reste à cet emplacement, ou NULL s'il n'est pas proposé. */
+static const kd_leftover *found(const kd_leftovers *l, const char *location)
+{
+    for (size_t i = 0; i < l->count; i++) {
+        if (strcmp(l->items[i].location, location) == 0) {
+            return &l->items[i];
+        }
+    }
+    return NULL;
+}
+
+static MunitResult test_leftovers_classify(const MunitParameter params[], void *data)
+{
+    (void)params;
+    (void)data;
+    kd_app apps[] = {
+        fake_app("Android Studio", "Google LLC", "/Applications/Android Studio.app", "com.google.android.studio"),
+        fake_app("Google Chrome", "Google LLC", "/Applications/Google Chrome.app", "com.google.Chrome"),
+    };
+    kd_inventory inv = {apps, 2};
+    kd_candidate_list c = {0};
+    add(&c, KD_LEFTOVER_DIR, KD_ROLE_APP, "/Applications/Android Studio.app", "Android Studio", NULL);
+    c.items[c.count - 1].owned = true;
+    add(&c, KD_LEFTOVER_FILE, KD_ROLE_PREFERENCES, "/u/Library/Preferences/com.google.android.studio.plist",
+        "com.google.android.studio", NULL);
+    add(&c, KD_LEFTOVER_DIR, KD_ROLE_CACHE, "/u/Library/Caches/Google/AndroidStudio2024.1", "AndroidStudio2024.1",
+        "Google");
+    add(&c, KD_LEFTOVER_DIR, KD_ROLE_DATA, "/u/Library/Application Support/Google", "Google", NULL);
+    add(&c, KD_LEFTOVER_DIR, KD_ROLE_CACHE, "/u/Library/Caches/com.google.Chrome", "com.google.Chrome", NULL);
+    add(&c, KD_LEFTOVER_DIR, KD_ROLE_DATA, "/u/Library/Application Support/AndroidStudio Helper",
+        "AndroidStudio Helper", NULL);
+    add(&c, KD_LEFTOVER_DIR, KD_ROLE_DATA, "/u/.android", ".android", NULL);
+
+    kd_leftovers *l = NULL;
+    munit_assert_int(kd_leftovers_classify(&inv, 0, &c, &l, NULL), ==, KD_OK);
+    const kd_leftover *x;
+    munit_assert_not_null(x = found(l, "/Applications/Android Studio.app"));
+    munit_assert_int(x->confidence, ==, KD_CONFIDENCE_SAFE);
+    munit_assert_not_null(x = found(l, "/u/Library/Preferences/com.google.android.studio.plist"));
+    munit_assert_int(x->confidence, ==, KD_CONFIDENCE_SAFE);
+    munit_assert_not_null(x = found(l, "/u/Library/Caches/Google/AndroidStudio2024.1"));
+    munit_assert_int(x->confidence, ==, KD_CONFIDENCE_PROBABLE);
+    munit_assert_not_null(x = found(l, "/u/Library/Application Support/AndroidStudio Helper"));
+    munit_assert_int(x->confidence, ==, KD_CONFIDENCE_UNCERTAIN);
+    /* Dossier de l'éditeur partagé avec Chrome, données de Chrome : jamais. */
+    munit_assert_null(found(l, "/u/Library/Application Support/Google"));
+    munit_assert_null(found(l, "/u/Library/Caches/com.google.Chrome"));
+    /* « .android » ne porte pas le nom d'Android Studio. */
+    munit_assert_null(found(l, "/u/.android"));
+    kd_leftovers_free(l);
+    kd_candidate_list_clear(&c);
+    return MUNIT_OK;
+}
+
+static MunitResult test_leftovers_words(const MunitParameter params[], void *data)
+{
+    (void)params;
+    (void)data;
+    kd_app apps[] = {fake_app("Figma", "Figma, Inc.", "/Applications/Figma.app", "com.figma.Desktop")};
+    kd_inventory inv = {apps, 1};
+    kd_candidate_list c = {0};
+    add(&c, KD_LEFTOVER_DIR, KD_ROLE_DATA, "/u/Library/Application Support/Figma", "Figma", NULL);
+    add(&c, KD_LEFTOVER_DIR, KD_ROLE_DATA, "/u/Library/Application Support/Figma Agent", "Figma Agent", NULL);
+    add(&c, KD_LEFTOVER_FILE, KD_ROLE_DATA, "/u/Library/Application Support/x/ndo-configmap.json",
+        "ndo-configmap.json", "x");
+    kd_leftovers *l = NULL;
+    munit_assert_int(kd_leftovers_classify(&inv, 0, &c, &l, NULL), ==, KD_OK);
+    const kd_leftover *x;
+    munit_assert_not_null(x = found(l, "/u/Library/Application Support/Figma"));
+    munit_assert_int(x->confidence, ==, KD_CONFIDENCE_PROBABLE);
+    munit_assert_not_null(x = found(l, "/u/Library/Application Support/Figma Agent"));
+    munit_assert_int(x->confidence, ==, KD_CONFIDENCE_UNCERTAIN);
+    /* « figma » n'apparaît qu'au milieu d'un mot (con-figma-p). */
+    munit_assert_null(found(l, "/u/Library/Application Support/x/ndo-configmap.json"));
+    kd_leftovers_free(l);
+    kd_candidate_list_clear(&c);
+    return MUNIT_OK;
+}
+
+static MunitResult test_leftovers_safety(const MunitParameter params[], void *data)
+{
+    (void)params;
+    (void)data;
+    /* Un installeur mal fait déclare « C:\Program Files » comme dossier. */
+    kd_app apps[] = {
+        fake_app("Claude", "Anthropic PBC", "C:\\Program Files", NULL),
+        fake_app("Outil", "Éditeur", "C:\\Program Files\\Outil", NULL),
+    };
+    kd_inventory inv = {apps, 2};
+    kd_candidate_list c = {0};
+    add(&c, KD_LEFTOVER_DIR, KD_ROLE_APP, "C:\\Program Files", "Program Files", NULL);
+    c.items[c.count - 1].owned = true;
+    add(&c, KD_LEFTOVER_FILE, KD_ROLE_DATA, "C:\\Windows\\System32\\claude.dll", "claude", "System32");
+    add(&c, KD_LEFTOVER_DIR, KD_ROLE_CACHE, "/u/Library/Caches", "Caches", NULL);
+    add(&c, KD_LEFTOVER_DIR, KD_ROLE_DATA, "/u/.claude", ".claude", NULL);
+    c.items[c.count - 1].weak = true;
+    add(&c, KD_LEFTOVER_DIR, KD_ROLE_DATA, "C:\\Program Files\\Outil\\Claude", "Claude", "Outil");
+    kd_leftovers *l = NULL;
+    munit_assert_int(kd_leftovers_classify(&inv, 0, &c, &l, NULL), ==, KD_OK);
+    /* Jamais un dossier général, ni le système, ni un dossier racine. */
+    munit_assert_null(found(l, "C:\\Program Files"));
+    munit_assert_null(found(l, "C:\\Windows\\System32\\claude.dll"));
+    munit_assert_null(found(l, "/u/Library/Caches"));
+    /* Jamais dans le dossier d'un autre logiciel installé. */
+    munit_assert_null(found(l, "C:\\Program Files\\Outil\\Claude"));
+    /* Dossier caché du profil : au mieux incertain (souvent un outil en ligne de commande). */
+    const kd_leftover *x;
+    munit_assert_not_null(x = found(l, "/u/.claude"));
+    munit_assert_int(x->confidence, ==, KD_CONFIDENCE_UNCERTAIN);
+    kd_leftovers_free(l);
+    kd_candidate_list_clear(&c);
+    return MUNIT_OK;
+}
+
+static MunitResult test_leftovers_personal_nested(const MunitParameter params[], void *data)
+{
+    (void)params;
+    (void)data;
+    kd_app apps[] = {
+        fake_app("Jeu A", "Éditeur A", "D:\\Jeux\\Jeu A", NULL),
+        fake_app("Android Studio", "Google LLC", "/Applications/Android Studio.app", "com.google.android.studio"),
+    };
+    kd_inventory inv = {apps, 2};
+    kd_candidate_list c = {0};
+    add(&c, KD_LEFTOVER_DIR, KD_ROLE_DATA, "C:\\Users\\t\\Documents\\My Games\\Jeu A", "Jeu A", "My Games");
+    kd_leftovers *l = NULL;
+    munit_assert_int(kd_leftovers_classify(&inv, 0, &c, &l, NULL), ==, KD_OK);
+    const kd_leftover *x;
+    munit_assert_not_null(x = found(l, "C:\\Users\\t\\Documents\\My Games\\Jeu A"));
+    munit_assert_true(x->personal);
+    munit_assert_int(x->confidence, ==, KD_CONFIDENCE_PROBABLE);
+    kd_leftovers_free(l);
+    kd_candidate_list_clear(&c);
+
+    /* Dossier d'éditeur (seul logiciel Google installé) contenant le dossier
+     * précis de l'app : le dossier précis est gardé, l'éditeur écarté. */
+    kd_inventory solo = {&apps[1], 1};
+    add(&c, KD_LEFTOVER_DIR, KD_ROLE_DATA, "/u/Library/Application Support/Google", "Google", NULL);
+    add(&c, KD_LEFTOVER_DIR, KD_ROLE_DATA, "/u/Library/Application Support/Google/AndroidStudio2024.1",
+        "AndroidStudio2024.1", "Google");
+    munit_assert_int(kd_leftovers_classify(&solo, 0, &c, &l, NULL), ==, KD_OK);
+    munit_assert_null(found(l, "/u/Library/Application Support/Google"));
+    munit_assert_not_null(found(l, "/u/Library/Application Support/Google/AndroidStudio2024.1"));
+    kd_leftovers_free(l);
+    kd_candidate_list_clear(&c);
+    return MUNIT_OK;
+}
+
+/* Analyse réelle sur les premiers logiciels de la machine : sous Windows, la
+ * CI exerce ainsi le registre, les services et les tâches planifiées. */
+static MunitResult test_leftovers_real(const MunitParameter params[], void *data)
+{
+    (void)params;
+    (void)data;
+    kd_inventory *inv = NULL;
+    munit_assert_int(kd_inventory_load(&inv), ==, KD_OK);
+    for (size_t i = 0; i < inv->count && i < 3; i++) {
+        kd_leftovers *l = NULL;
+        kd_status st = kd_leftovers_find(inv, i, &l, NULL);
+        if (st != KD_OK) {
+            munit_errorf("analyse de %s : %s", inv->apps[i].name, kd_last_error());
+        }
+        for (size_t j = 0; j < l->count; j++) {
+            munit_assert_not_null(l->items[j].location);
+        }
+        kd_leftovers_free(l);
+    }
+    kd_inventory_free(inv);
+    return MUNIT_OK;
+}
+
 static MunitTest tests[] = {
     {"/search/fold", test_fold, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},
     {"/search/matches", test_matches, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},
@@ -255,6 +452,11 @@ static MunitTest tests[] = {
     {"/size/fingerprint", test_fingerprint, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},
     {"/db/roundtrip", test_db, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},
     {"/inventory/load", test_inventory, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},
+    {"/leftovers/classify", test_leftovers_classify, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},
+    {"/leftovers/words", test_leftovers_words, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},
+    {"/leftovers/safety", test_leftovers_safety, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},
+    {"/leftovers/personal-nested", test_leftovers_personal_nested, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},
+    {"/leftovers/real", test_leftovers_real, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},
     {NULL, NULL, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},
 };
 

@@ -100,7 +100,7 @@ kd_status kd_size_measure(const char *path, int64_t *out_bytes, const volatile i
         return kd_fail(KD_ERR_INVALID, "argument invalide");
     }
     *out_bytes = 0;
-    return kd_sys_size(path, out_bytes, cancel);
+    return kd_sys_size(path, out_bytes, NULL, cancel);
 }
 
 /* FNV-1a 64 bits : suffisant pour détecter un changement, pas pour la sécurité. */

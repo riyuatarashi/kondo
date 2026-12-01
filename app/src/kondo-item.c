@@ -40,11 +40,16 @@ struct _KondoItem {
     gint64 measured_size;
     gboolean selected;
     GdkPaintable *icon;
+    KondoAnalysisState analysis;
+    kd_leftovers *leftovers;
+    GArray *checked; /* gboolean par reste */
+    char *analysis_error;
+    KondoPersonalChoice personal;
 };
 
 G_DEFINE_FINAL_TYPE(KondoItem, kondo_item, G_TYPE_OBJECT)
 
-enum { PROP_0, PROP_SIZE, PROP_SELECTED, PROP_ICON, N_PROPS };
+enum { PROP_0, PROP_SIZE, PROP_SELECTED, PROP_ICON, PROP_ANALYSIS, N_PROPS };
 static GParamSpec *props[N_PROPS];
 
 static void kondo_item_get_property(GObject *object, guint id, GValue *value, GParamSpec *pspec)
@@ -59,6 +64,9 @@ static void kondo_item_get_property(GObject *object, guint id, GValue *value, GP
         break;
     case PROP_ICON:
         g_value_set_object(value, self->icon);
+        break;
+    case PROP_ANALYSIS:
+        g_value_set_int(value, (int)self->analysis);
         break;
     default:
         G_OBJECT_WARN_INVALID_PROPERTY_ID(object, id, pspec);
@@ -84,6 +92,9 @@ static void kondo_item_finalize(GObject *object)
 {
     KondoItem *self = KONDO_ITEM(object);
     g_clear_object(&self->icon);
+    kd_leftovers_free(self->leftovers);
+    g_clear_pointer(&self->checked, g_array_unref);
+    g_free(self->analysis_error);
     kondo_inventory_unref(self->inventory);
     G_OBJECT_CLASS(kondo_item_parent_class)->finalize(object);
 }
@@ -101,6 +112,9 @@ static void kondo_item_class_init(KondoItemClass *klass)
                                                 G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY);
     props[PROP_ICON] = g_param_spec_object("icon", NULL, NULL, GDK_TYPE_PAINTABLE,
                                            G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY);
+    props[PROP_ANALYSIS] = g_param_spec_int("analysis", NULL, NULL, KONDO_ANALYSIS_NONE, KONDO_ANALYSIS_FAILED,
+                                            KONDO_ANALYSIS_NONE,
+                                            G_PARAM_READABLE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY);
     g_object_class_install_properties(object_class, N_PROPS, props);
 }
 
@@ -164,4 +178,95 @@ void kondo_item_set_icon(KondoItem *self, GdkPaintable *icon)
     if (g_set_object(&self->icon, icon)) {
         g_object_notify_by_pspec(G_OBJECT(self), props[PROP_ICON]);
     }
+}
+
+/* ---------- Analyse des restes ---------- */
+
+const kd_inventory *kondo_item_get_inventory(KondoItem *self)
+{
+    return kondo_inventory_get(self->inventory);
+}
+
+size_t kondo_item_get_index(KondoItem *self)
+{
+    return (size_t)(self->app - kondo_inventory_get(self->inventory)->apps);
+}
+
+KondoAnalysisState kondo_item_get_analysis_state(KondoItem *self)
+{
+    return self->analysis;
+}
+
+static void set_analysis(KondoItem *self, KondoAnalysisState state)
+{
+    self->analysis = state;
+    g_object_notify_by_pspec(G_OBJECT(self), props[PROP_ANALYSIS]);
+}
+
+void kondo_item_set_analysis_running(KondoItem *self)
+{
+    set_analysis(self, KONDO_ANALYSIS_RUNNING);
+}
+
+void kondo_item_set_leftovers(KondoItem *self, kd_leftovers *leftovers)
+{
+    kd_leftovers_free(self->leftovers);
+    g_clear_pointer(&self->checked, g_array_unref);
+    self->leftovers = leftovers;
+    self->checked = g_array_sized_new(FALSE, TRUE, sizeof(gboolean), (guint)leftovers->count);
+    for (size_t i = 0; i < leftovers->count; i++) {
+        const kd_leftover *l = &leftovers->items[i];
+        gboolean on = l->confidence != KD_CONFIDENCE_UNCERTAIN && !l->personal;
+        g_array_append_val(self->checked, on);
+    }
+    set_analysis(self, KONDO_ANALYSIS_DONE);
+}
+
+void kondo_item_set_analysis_failed(KondoItem *self, const char *message)
+{
+    g_free(self->analysis_error);
+    self->analysis_error = g_strdup(message);
+    set_analysis(self, KONDO_ANALYSIS_FAILED);
+}
+
+const char *kondo_item_get_analysis_error(KondoItem *self)
+{
+    return self->analysis_error;
+}
+
+const kd_leftovers *kondo_item_get_leftovers(KondoItem *self)
+{
+    return self->leftovers;
+}
+
+gboolean kondo_item_get_checked(KondoItem *self, guint index)
+{
+    return self->checked != NULL && index < self->checked->len && g_array_index(self->checked, gboolean, index);
+}
+
+void kondo_item_set_checked(KondoItem *self, guint index, gboolean checked)
+{
+    if (self->checked != NULL && index < self->checked->len) {
+        g_array_index(self->checked, gboolean, index) = !!checked;
+    }
+}
+
+gboolean kondo_item_has_personal(KondoItem *self)
+{
+    for (size_t i = 0; self->leftovers != NULL && i < self->leftovers->count; i++) {
+        if (self->leftovers->items[i].personal) {
+            return TRUE;
+        }
+    }
+    return FALSE;
+}
+
+KondoPersonalChoice kondo_item_get_personal_choice(KondoItem *self)
+{
+    return self->personal;
+}
+
+void kondo_item_set_personal_choice(KondoItem *self, KondoPersonalChoice choice)
+{
+    self->personal = choice;
 }

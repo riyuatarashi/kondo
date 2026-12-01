@@ -46,6 +46,7 @@ typedef struct {
     char *version;          /* NULL si inconnue */
     char *location;         /* dossier d'installation ou bundle ; NULL si inconnu */
     char *icon;             /* Windows : « chemin,index » ; macOS : chemin du bundle */
+    char *bundle_id;        /* macOS : identifiant du bundle ; NULL sinon */
     kd_source source;
     int64_t declared_size;  /* octets, -1 si inconnue (estimation de l'OS) */
     int64_t install_date;   /* secondes Unix, 0 si inconnue */
@@ -72,6 +73,69 @@ kd_status kd_size_measure(const char *path, int64_t *out_bytes, const volatile i
 /* Empreinte du logiciel : change quand il est mis à jour ou modifié.
  * `out` reçoit 16 caractères hexadécimaux et un zéro final. */
 kd_status kd_app_fingerprint(const kd_app *app, char out[17]);
+
+/* ---------- Restes (F3) ---------- */
+
+typedef enum {
+    KD_LEFTOVER_FILE,
+    KD_LEFTOVER_DIR,
+    KD_LEFTOVER_REGISTRY, /* clé de registre (Windows) */
+    KD_LEFTOVER_SERVICE,  /* service (Windows) */
+    KD_LEFTOVER_TASK,     /* tâche planifiée (Windows) */
+    KD_LEFTOVER_SHORTCUT, /* raccourci du menu Démarrer ou du bureau (Windows) */
+    KD_LEFTOVER_LAUNCHD,  /* LaunchAgent ou LaunchDaemon (macOS) */
+    KD_LEFTOVER_DOCK,     /* icône du Dock (macOS) */
+    KD_LEFTOVER_RECEIPT,  /* reçu de paquet .pkg (macOS) */
+} kd_leftover_kind;
+
+/* À quoi sert le reste : l'interface en tire sa description. */
+typedef enum {
+    KD_ROLE_APP,          /* dossier d'installation ou bundle de l'app */
+    KD_ROLE_DATA,         /* données de l'application */
+    KD_ROLE_CACHE,
+    KD_ROLE_PREFERENCES,
+    KD_ROLE_LOGS,
+    KD_ROLE_CONTAINER,    /* conteneur d'app sandboxée (macOS) */
+    KD_ROLE_STATE,        /* état des fenêtres (macOS) */
+    KD_ROLE_SHORTCUT,
+    KD_ROLE_SERVICE,
+    KD_ROLE_TASK,
+    KD_ROLE_REGISTRY,
+    KD_ROLE_UNINSTALL,    /* entrée de la liste des programmes installés */
+    KD_ROLE_STARTUP,      /* lancement automatique (LaunchAgent, LaunchDaemon) */
+    KD_ROLE_HELPER,       /* outil d'aide privilégié (macOS) */
+    KD_ROLE_RECEIPT,
+    KD_ROLE_DOCK,
+    KD_ROLE_OTHER,
+} kd_leftover_role;
+
+typedef enum {
+    KD_CONFIDENCE_SAFE,      /* supprimé automatiquement, non listé, inscrit au journal */
+    KD_CONFIDENCE_PROBABLE,  /* listé et coché par défaut */
+    KD_CONFIDENCE_UNCERTAIN, /* listé, décoché par défaut */
+} kd_confidence;
+
+typedef struct {
+    kd_leftover_kind kind;
+    kd_leftover_role role;
+    kd_confidence confidence;
+    char *location;   /* chemin, clé de registre, nom de service ou de tâche */
+    int64_t size;     /* octets ; -1 si sans objet (clé, service…) */
+    int64_t files;    /* fichiers contenus (dossier), 1 sinon */
+    bool personal;    /* données personnelles : gardées par défaut (F4.2) */
+    bool needs_admin; /* suppression soumise aux droits administrateur */
+} kd_leftover;
+
+typedef struct {
+    kd_leftover *items;
+    size_t count;
+} kd_leftovers;
+
+/* Cherche et classe les restes du logiciel `inv->apps[index]` (F3.1 à F3.3).
+ * Lecture seule : rien n'est modifié. Un reste qui correspond aussi à un autre
+ * logiciel de l'inventaire n'est jamais proposé. */
+kd_status kd_leftovers_find(const kd_inventory *inv, size_t index, kd_leftovers **out, const volatile int *cancel);
+void kd_leftovers_free(kd_leftovers *leftovers);
 
 /* ---------- Icônes (F1.4) ---------- */
 

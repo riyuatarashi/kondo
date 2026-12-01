@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: kondo\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-01 14:25+0100\n"
+"POT-Creation-Date: 2026-12-01 15:41+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -114,155 +114,433 @@ msgstr ""
 msgid "déc."
 msgstr ""
 
-#: app/src/kondo-window.c:262
+#: app/src/kondo-review.c:120
+msgid "Icône du Dock"
+msgstr ""
+
+#: app/src/kondo-review.c:122
+#, c-format
+msgid "Service « %s »"
+msgstr ""
+
+#: app/src/kondo-review.c:124
+#, c-format
+msgid "Tâche planifiée %s"
+msgstr ""
+
+#: app/src/kondo-review.c:131
+#, c-format
+msgid "Reçu d’installation %s"
+msgstr ""
+
+#: app/src/kondo-review.c:142
+msgid "L’application elle-même"
+msgstr ""
+
+#: app/src/kondo-review.c:144
+msgid "Données de l’application"
+msgstr ""
+
+#: app/src/kondo-review.c:146
+msgid "Caches"
+msgstr ""
+
+#: app/src/kondo-review.c:148
+msgid "Préférences"
+msgstr ""
+
+#: app/src/kondo-review.c:150
+msgid "Journaux"
+msgstr ""
+
+#: app/src/kondo-review.c:152
+msgid "Conteneur de l’application"
+msgstr ""
+
+#: app/src/kondo-review.c:154
+msgid "État des fenêtres"
+msgstr ""
+
+#: app/src/kondo-review.c:156
+msgid "Raccourci vers l’application"
+msgstr ""
+
+#: app/src/kondo-review.c:158
+msgid "Service Windows"
+msgstr ""
+
+#: app/src/kondo-review.c:160
+msgid "Tâche planifiée"
+msgstr ""
+
+#: app/src/kondo-review.c:162
+msgid "Clé de registre"
+msgstr ""
+
+#: app/src/kondo-review.c:164
+msgid "Entrée de la liste des programmes installés"
+msgstr ""
+
+#: app/src/kondo-review.c:166
+msgid "Lancement automatique"
+msgstr ""
+
+#: app/src/kondo-review.c:168
+msgid "Outil d’aide avec droits administrateur"
+msgstr ""
+
+#: app/src/kondo-review.c:170
+msgid "Reçu d’installation"
+msgstr ""
+
+#: app/src/kondo-review.c:172
+msgid "Lien vers l’application"
+msgstr ""
+
+#: app/src/kondo-review.c:174
+msgid "Reste de l’application"
+msgstr ""
+
+#: app/src/kondo-review.c:180
+msgid "Tes données, supprimées selon ton choix"
+msgstr ""
+
+#: app/src/kondo-review.c:181
+msgid "Tes données, gardées selon ton choix"
+msgstr ""
+
+#: app/src/kondo-review.c:184
+#, c-format
+msgid "%s · peut-être partagé avec un autre logiciel"
+msgstr ""
+
+#: app/src/kondo-review.c:437
+#, c-format
+msgid " · version %s"
+msgstr ""
+
+#: app/src/kondo-review.c:437
+#, c-format
+msgid "version %s"
+msgstr ""
+
+#: app/src/kondo-review.c:454
+msgid "Données perso."
+msgstr ""
+
+#: app/src/kondo-review.c:457
+msgid "Par défaut"
+msgstr ""
+
+#: app/src/kondo-review.c:457
+msgid "Garder"
+msgstr ""
+
+#: app/src/kondo-review.c:457
+msgid "Supprimer"
+msgstr ""
+
+#: app/src/kondo-review.c:464
+msgid "Par défaut : tes données sont gardées"
+msgstr ""
+
+#: app/src/kondo-review.c:465
+msgid "Réglé pour tout le lot en haut à droite"
+msgstr ""
+
+#: app/src/kondo-review.c:478
+msgid "Retirer"
+msgstr ""
+
+#: app/src/kondo-review.c:481
+msgid "Retirer ce logiciel de la corbeille"
+msgstr ""
+
+#: app/src/kondo-review.c:497
+msgid "Kondo cherche les restes de ce logiciel…"
+msgstr ""
+
+#: app/src/kondo-review.c:504
+#, c-format
+msgid "Analyse impossible : %s"
+msgstr ""
+
+#: app/src/kondo-review.c:547
+#, c-format
+msgid "%u sur %u cochés"
+msgstr ""
+
+#: app/src/kondo-review.c:549
+msgid "Probables"
+msgstr ""
+
+#: app/src/kondo-review.c:550
+msgid " · tes données gardées"
+msgstr ""
+
+#: app/src/kondo-review.c:583
+#, c-format
+msgid "Sûrs · %s élément supprimé automatiquement"
+msgid_plural "Sûrs · %s éléments supprimés automatiquement"
+msgstr[0] ""
+msgstr[1] ""
+
+#: app/src/kondo-review.c:590
+msgid "Masquer le détail"
+msgstr ""
+
+#: app/src/kondo-review.c:590
+msgid "Voir le détail"
+msgstr ""
+
+#: app/src/kondo-review.c:619
+#, c-format
+msgid "… et %u autres, inscrits au journal"
+msgstr ""
+
+#: app/src/kondo-review.c:630
+msgid "Aucun reste trouvé en dehors de l’application."
+msgstr ""
+
+#: app/src/kondo-review.c:767 app/src/kondo-review.c:835
+#, c-format
+msgid "%u élément à vérifier"
+msgid_plural "%u éléments à vérifier"
+msgstr[0] ""
+msgstr[1] ""
+
+#: app/src/kondo-review.c:771
+msgid ""
+"Kondo n’est pas sûr qu’ils n’appartiennent qu’à ces logiciels. Laissés "
+"décochés, ils seront conservés."
+msgstr ""
+
+#: app/src/kondo-review.c:779
+msgid "Tout cocher"
+msgstr ""
+
+#: app/src/kondo-review.c:816 app/src/kondo-window.c:271
 #, c-format
 msgid "%u logiciel"
 msgid_plural "%u logiciels"
 msgstr[0] ""
 msgstr[1] ""
 
-#: app/src/kondo-window.c:265
-#, c-format
-msgid "<span weight=\"500\">%s</span> · %s au total"
+#: app/src/kondo-review.c:818
+msgid "Corbeille"
 msgstr ""
 
-#: app/src/kondo-window.c:284
+#: app/src/kondo-review.c:824
+#, c-format
+msgid "Libère ≈ %s · %s gardés (données personnelles de %s)"
+msgstr ""
+
+#: app/src/kondo-review.c:827
+#, c-format
+msgid "Libère ≈ %s"
+msgstr ""
+
+#: app/src/kondo-review.c:839
+#, c-format
+msgid "Désinstaller %u logiciel · %s"
+msgid_plural "Désinstaller %u logiciels · %s"
+msgstr[0] ""
+msgstr[1] ""
+
+#: app/src/kondo-review.c:909
+msgid "Retour"
+msgstr ""
+
+#: app/src/kondo-review.c:913
+msgid "Revenir à la liste (Échap)"
+msgstr ""
+
+#: app/src/kondo-review.c:924
+msgid "Données personnelles"
+msgstr ""
+
+#: app/src/kondo-review.c:927
+msgid "Par défaut, modifiable par logiciel"
+msgstr ""
+
+#: app/src/kondo-review.c:937
+msgid "Selon l’éditeur"
+msgstr ""
+
+#: app/src/kondo-review.c:937
+msgid "Tout garder"
+msgstr ""
+
+#: app/src/kondo-review.c:937
+msgid "Tout supprimer"
+msgstr ""
+
+#: app/src/kondo-review.c:987
+msgid "Voir"
+msgstr ""
+
+#: app/src/kondo-review.c:1004
+msgid "Simuler sans rien supprimer"
+msgstr ""
+
+#: app/src/kondo-review.c:1009
+msgid "Bientôt disponible"
+msgstr ""
+
+#: app/src/kondo-review.c:1018
+msgid ""
+"La suppression arrive dans une prochaine version : rien n’est supprimé pour "
+"l’instant"
+msgstr ""
+
+#: app/src/kondo-window.c:274
+#, c-format
+msgid "<span weight=\"500\" foreground=\"#171717\">%s</span> · %s au total"
+msgstr ""
+
+#: app/src/kondo-window.c:293
 #, c-format
 msgid "%u sélectionné"
 msgid_plural "%u sélectionnés"
 msgstr[0] ""
 msgstr[1] ""
 
-#: app/src/kondo-window.c:287
+#: app/src/kondo-window.c:296
 #, c-format
-msgid "<span weight=\"500\">%s</span> · ≈ %s à libérer"
+msgid ""
+"<span weight=\"500\">%s</span> <span foreground=\"#737373\">· ≈ %s à "
+"libérer</span>"
 msgstr ""
 
-#: app/src/kondo-window.c:290
+#: app/src/kondo-window.c:299
 #, c-format
 msgid "Désinstaller %u logiciel"
 msgid_plural "Désinstaller %u logiciels"
 msgstr[0] ""
 msgstr[1] ""
 
-#: app/src/kondo-window.c:319
+#: app/src/kondo-window.c:328
 #, c-format
 msgid "Aucun logiciel ne correspond à « %s »."
 msgstr ""
 
-#: app/src/kondo-window.c:321
+#: app/src/kondo-window.c:330
 msgid "Aucun logiciel à afficher."
 msgstr ""
 
-#: app/src/kondo-window.c:495
+#: app/src/kondo-window.c:520
 msgid "estimation"
 msgstr ""
 
-#: app/src/kondo-window.c:525
+#: app/src/kondo-window.c:549
 msgid "Mac"
 msgstr ""
 
-#: app/src/kondo-window.c:525
+#: app/src/kondo-window.c:549
 msgid "Windows"
 msgstr ""
 
-#: app/src/kondo-window.c:599 app/ui/window.ui:255
+#: app/src/kondo-window.c:624 app/ui/window.ui:295
 msgid "Nom"
 msgstr ""
 
-#: app/src/kondo-window.c:604 app/ui/window.ui:110
+#: app/src/kondo-window.c:629 app/ui/window.ui:150
 msgid "Provenance"
 msgstr ""
 
-#: app/src/kondo-window.c:607 app/ui/window.ui:256
+#: app/src/kondo-window.c:632 app/ui/window.ui:296
 msgid "Taille"
 msgstr ""
 
-#: app/src/kondo-window.c:609 app/ui/window.ui:259
+#: app/src/kondo-window.c:634 app/ui/window.ui:299
 msgid "Dernière utilisation"
 msgstr ""
 
-#: app/src/kondo-window.c:611 app/ui/window.ui:258
+#: app/src/kondo-window.c:636 app/ui/window.ui:298
 msgid "Installé le"
 msgstr ""
 
-#: app/src/kondo-window.c:643 app/ui/window.ui:88 app/ui/window.ui:158
+#: app/src/kondo-window.c:666 app/ui/window.ui:128 app/ui/window.ui:198
 msgid "Tous les logiciels"
 msgstr ""
 
-#: app/src/kondo-window.c:696
+#: app/src/kondo-window.c:719
 msgid "Afficher les composants système ?"
 msgstr ""
 
-#: app/src/kondo-window.c:698
+#: app/src/kondo-window.c:721
 msgid ""
 "D’autres logiciels en dépendent. Les supprimer peut empêcher des logiciels, "
 "des périphériques ou macOS de fonctionner."
 msgstr ""
 
-#: app/src/kondo-window.c:700
+#: app/src/kondo-window.c:723
 msgid ""
 "D’autres logiciels en dépendent (pilotes, runtimes Visual C++ et .NET). Les "
 "supprimer peut empêcher des jeux, des pilotes ou Windows de démarrer."
 msgstr ""
 
-#: app/src/kondo-window.c:702
+#: app/src/kondo-window.c:725
 msgid "Annuler"
 msgstr ""
 
-#: app/src/kondo-window.c:702
+#: app/src/kondo-window.c:725
 msgid "Afficher"
 msgstr ""
 
-#: app/src/kondo-window.c:914
+#: app/src/kondo-window.c:1088
 #, c-format
 msgid "Kondo n’a pas pu lire la liste des logiciels : %s"
 msgstr ""
 
-#: app/src/kondo-window.c:1116
+#: app/src/kondo-window.c:1291
 msgid "Installés sur ce Mac"
 msgstr ""
 
-#: app/src/kondo-window.c:1116
+#: app/src/kondo-window.c:1291
 msgid "Installés sur Windows"
 msgstr ""
 
-#: app/ui/window.ui:35
+#: app/ui/window.ui:53
 msgid "Rechercher un logiciel, un éditeur…"
 msgstr ""
 
-#: app/ui/window.ui:51 app/ui/window.ui:371
-msgid "Bientôt disponible"
+#: app/ui/window.ui:80
+msgid "Paramètres (bientôt disponibles)"
 msgstr ""
 
-#: app/ui/window.ui:185
+#: app/ui/window.ui:225
 msgid "Tous"
 msgstr ""
 
-#: app/ui/window.ui:212
+#: app/ui/window.ui:252
 msgid "Plus de 1 Go"
 msgstr ""
 
-#: app/ui/window.ui:237
+#: app/ui/window.ui:277
 msgid "Afficher les composants système"
 msgstr ""
 
-#: app/ui/window.ui:244
+#: app/ui/window.ui:284
 msgid "Trier par"
 msgstr ""
 
-#: app/ui/window.ui:257
+#: app/ui/window.ui:297
 msgid "Éditeur"
 msgstr ""
 
-#: app/ui/window.ui:275
+#: app/ui/window.ui:315
 msgid "Tout sélectionner"
 msgstr ""
 
-#: app/ui/window.ui:301
+#: app/ui/window.ui:341
 msgid "Kondo fait l’inventaire de tes logiciels…"
 msgstr ""
 
-#: app/ui/window.ui:363
+#: app/ui/window.ui:403
 msgid "Tout désélectionner"
+msgstr ""
+
+#: app/ui/window.ui:410
+msgid "Revoir la corbeille avant de désinstaller"
 msgstr ""

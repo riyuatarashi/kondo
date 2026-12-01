@@ -9,6 +9,7 @@
 #include "internal.h"
 
 #include <windows.h>
+#include <winsvc.h>
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -237,7 +238,7 @@ kd_status kd_sys_inventory(kd_app_list *out)
 
 /* Parcourt `dir` (chemin long \\?\...) sans jamais suivre un point de reparse
  * (lien symbolique ou jonction). */
-static kd_status walk(const wchar_t *dir, int64_t *total, const volatile int *cancel)
+static kd_status walk(const wchar_t *dir, int64_t *total, int64_t *count, const volatile int *cancel)
 {
     size_t n = wcslen(dir);
     wchar_t *pattern = malloc((n + 3) * sizeof *pattern);
@@ -272,10 +273,11 @@ static kd_status walk(const wchar_t *dir, int64_t *total, const volatile int *ca
                 break;
             }
             swprintf(child, len, L"%ls\\%ls", dir, fd.cFileName);
-            status = walk(child, total, cancel);
+            status = walk(child, total, count, cancel);
             free(child);
         } else {
             *total += ((int64_t)fd.nFileSizeHigh << 32) | fd.nFileSizeLow;
+            (*count)++;
         }
     } while (status == KD_OK && FindNextFileW(h, &fd));
     FindClose(h);
@@ -316,7 +318,7 @@ static wchar_t *long_path(const char *path)
     return l;
 }
 
-kd_status kd_sys_size(const char *path, int64_t *out, const volatile int *cancel)
+kd_status kd_sys_size(const char *path, int64_t *out, int64_t *files, const volatile int *cancel)
 {
     wchar_t *w = long_path(path);
     if (w == NULL) {
@@ -328,12 +330,27 @@ kd_status kd_sys_size(const char *path, int64_t *out, const volatile int *cancel
         status = kd_fail(KD_ERR_IO, "chemin introuvable : %s", path);
     } else if (attrs & FILE_ATTRIBUTE_REPARSE_POINT) {
         *out = 0; /* le dossier lui-même est un lien : on ne le suit pas */
+        if (files != NULL) {
+            *files = 0;
+        }
         status = KD_OK;
+    } else if (!(attrs & FILE_ATTRIBUTE_DIRECTORY)) {
+        WIN32_FILE_ATTRIBUTE_DATA data;
+        status = GetFileAttributesExW(w, GetFileExInfoStandard, &data) ? KD_OK : kd_fail(KD_ERR_IO, "lecture de %s", path);
+        if (status == KD_OK) {
+            *out = ((int64_t)data.nFileSizeHigh << 32) | data.nFileSizeLow;
+            if (files != NULL) {
+                *files = 1;
+            }
+        }
     } else {
-        int64_t total = 0;
-        status = walk(w, &total, cancel);
+        int64_t total = 0, count = 0;
+        status = walk(w, &total, &count, cancel);
         if (status == KD_OK) {
             *out = total;
+            if (files != NULL) {
+                *files = count;
+            }
         }
     }
     free(w);
@@ -476,4 +493,420 @@ kd_status kd_sys_data_dir(char **out)
     }
     *out = utf16_to_utf8(dir);
     return *out ? KD_OK : kd_fail(KD_ERR_NOMEM, "mémoire insuffisante");
+}
+
+/* ---------- Candidats aux restes (F3.1) ---------- */
+
+typedef struct {
+    kd_leftover_kind kind; /* KD_LEFTOVER_FILE : fichier ou dossier selon l'entrée */
+    kd_leftover_role role;
+    bool admin;
+    bool hidden_only;      /* profil : seulement les entrées commençant par « . » */
+    bool lnk_only;         /* bureau : seulement les raccourcis .lnk */
+    bool weak;
+} scan_opts;
+
+/* Parcourt `root` (UTF-8) sur `depth` niveaux, sans suivre les points de reparse. */
+static kd_status scan_root(kd_candidate_list *out, const char *root, int depth, const char *parent,
+                           const scan_opts *o, const volatile int *cancel)
+{
+    wchar_t *w = utf8_to_utf16(root);
+    if (w == NULL) {
+        return kd_fail(KD_ERR_NOMEM, "mémoire insuffisante");
+    }
+    size_t n = wcslen(w);
+    wchar_t *pattern = malloc((n + 3) * sizeof *pattern);
+    if (pattern == NULL) {
+        free(w);
+        return kd_fail(KD_ERR_NOMEM, "mémoire insuffisante");
+    }
+    swprintf(pattern, n + 3, L"%ls\\*", w);
+    free(w);
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileExW(pattern, FindExInfoBasic, &fd, FindExSearchNameMatch, NULL, 0);
+    free(pattern);
+    if (h == INVALID_HANDLE_VALUE) {
+        return KD_OK; /* absent ou illisible */
+    }
+    kd_status st = KD_OK;
+    do {
+        if (cancel != NULL && *cancel) {
+            st = kd_fail(KD_ERR_CANCELLED, "analyse annulée");
+            break;
+        }
+        if (wcscmp(fd.cFileName, L".") == 0 || wcscmp(fd.cFileName, L"..") == 0) {
+            continue;
+        }
+        if (fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) {
+            continue; /* lien ou jonction : jamais proposé ni suivi (F5.5) */
+        }
+        if (o->hidden_only && fd.cFileName[0] != L'.') {
+            continue;
+        }
+        char *name8 = utf16_to_utf8(fd.cFileName);
+        if (name8 == NULL) {
+            st = kd_fail(KD_ERR_NOMEM, "mémoire insuffisante");
+            break;
+        }
+        bool is_dir = (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+        size_t len = strlen(name8);
+        bool is_lnk = !is_dir && len > 4 && _stricmp(name8 + len - 4, ".lnk") == 0;
+        if (o->lnk_only && !is_lnk) {
+            free(name8);
+            continue;
+        }
+        size_t pn = strlen(root) + len + 2;
+        char *path = malloc(pn);
+        if (path == NULL) {
+            free(name8);
+            st = kd_fail(KD_ERR_NOMEM, "mémoire insuffisante");
+            break;
+        }
+        snprintf(path, pn, "%s\\%s", root, name8);
+        char *compared = kd_strdup(name8);
+        if (compared != NULL && is_lnk) {
+            compared[len - 4] = '\0';
+        }
+        kd_leftover_kind kind = o->kind;
+        if (kind == KD_LEFTOVER_FILE) {
+            kind = is_dir ? KD_LEFTOVER_DIR : KD_LEFTOVER_FILE;
+        } else if (kind == KD_LEFTOVER_SHORTCUT && is_dir) {
+            kind = KD_LEFTOVER_DIR; /* dossier du menu Démarrer */
+        }
+        st = compared ? kd_candidate_add(out, kind, o->role, path, compared, parent)
+                      : kd_fail(KD_ERR_NOMEM, "mémoire insuffisante");
+        if (st == KD_OK) {
+            out->items[out->count - 1].needs_admin = o->admin;
+            out->items[out->count - 1].weak = o->weak;
+            if (depth > 1 && is_dir) {
+                scan_opts sub = *o;
+                sub.hidden_only = false;
+                st = scan_root(out, path, depth - 1, name8, &sub, cancel);
+            }
+        }
+        free(compared);
+        free(path);
+        free(name8);
+    } while (st == KD_OK && FindNextFileW(h, &fd));
+    FindClose(h);
+    return st;
+}
+
+static char *env_utf8(const wchar_t *name)
+{
+    const wchar_t *v = _wgetenv(name);
+    return v ? utf16_to_utf8(v) : NULL;
+}
+
+/* Clés du registre sous `path` (racine `root`), sur `depth` niveaux. */
+static kd_status scan_registry(kd_candidate_list *out, HKEY root, const char *root_name, REGSAM view,
+                               const wchar_t *path, const char *path8, int depth, const char *parent, bool admin)
+{
+    HKEY key;
+    if (RegOpenKeyExW(root, path, 0, KEY_READ | view, &key) != ERROR_SUCCESS) {
+        return KD_OK;
+    }
+    kd_status st = KD_OK;
+    wchar_t sub[256];
+    for (DWORD i = 0; st == KD_OK; i++) {
+        DWORD len = (DWORD)(sizeof sub / sizeof sub[0]);
+        LONG r = RegEnumKeyExW(key, i, sub, &len, NULL, NULL, NULL, NULL);
+        if (r == ERROR_NO_MORE_ITEMS) {
+            break;
+        }
+        if (r != ERROR_SUCCESS) {
+            continue;
+        }
+        char *sub8 = utf16_to_utf8(sub);
+        if (sub8 == NULL) {
+            st = kd_fail(KD_ERR_NOMEM, "mémoire insuffisante");
+            break;
+        }
+        size_t n = strlen(root_name) + strlen(path8) + strlen(sub8) + 3;
+        char *location = malloc(n);
+        size_t wn = wcslen(path) + wcslen(sub) + 2;
+        wchar_t *child = malloc(wn * sizeof *child);
+        char *child8 = malloc(strlen(path8) + strlen(sub8) + 2);
+        if (location == NULL || child == NULL || child8 == NULL) {
+            st = kd_fail(KD_ERR_NOMEM, "mémoire insuffisante");
+        } else {
+            snprintf(location, n, "%s\\%s\\%s", root_name, path8, sub8);
+            swprintf(child, wn, L"%ls\\%ls", path, sub);
+            sprintf(child8, "%s\\%s", path8, sub8);
+            st = kd_candidate_add(out, KD_LEFTOVER_REGISTRY, KD_ROLE_REGISTRY, location, sub8, parent);
+            if (st == KD_OK) {
+                out->items[out->count - 1].needs_admin = admin;
+                if (depth > 1) {
+                    st = scan_registry(out, root, root_name, view, child, child8, depth - 1, sub8, admin);
+                }
+            }
+        }
+        free(location);
+        free(child);
+        free(child8);
+        free(sub8);
+    }
+    RegCloseKey(key);
+    return st;
+}
+
+/* Services Windows, avec le programme qu'ils lancent. */
+static kd_status scan_services(kd_candidate_list *out)
+{
+    SC_HANDLE scm = OpenSCManagerW(NULL, NULL, SC_MANAGER_ENUMERATE_SERVICE);
+    if (scm == NULL) {
+        return KD_OK;
+    }
+    DWORD needed = 0, count = 0, resume = 0;
+    EnumServicesStatusExW(scm, SC_ENUM_PROCESS_INFO, SERVICE_WIN32, SERVICE_STATE_ALL, NULL, 0, &needed, &count,
+                          &resume, NULL);
+    BYTE *buf = needed ? malloc(needed) : NULL;
+    kd_status st = KD_OK;
+    resume = 0;
+    if (buf != NULL && EnumServicesStatusExW(scm, SC_ENUM_PROCESS_INFO, SERVICE_WIN32, SERVICE_STATE_ALL, buf, needed,
+                                             &needed, &count, &resume, NULL)) {
+        ENUM_SERVICE_STATUS_PROCESSW *services = (ENUM_SERVICE_STATUS_PROCESSW *)buf;
+        for (DWORD i = 0; st == KD_OK && i < count; i++) {
+            char *name = utf16_to_utf8(services[i].lpServiceName);
+            char *display = utf16_to_utf8(services[i].lpDisplayName);
+            if (name != NULL && display != NULL) {
+                st = kd_candidate_add(out, KD_LEFTOVER_SERVICE, KD_ROLE_SERVICE, name, display, NULL);
+                if (st == KD_OK) {
+                    kd_candidate *c = &out->items[out->count - 1];
+                    c->needs_admin = true;
+                    SC_HANDLE svc = OpenServiceW(scm, services[i].lpServiceName, SERVICE_QUERY_CONFIG);
+                    if (svc != NULL) {
+                        DWORD cfg_needed = 0;
+                        QueryServiceConfigW(svc, NULL, 0, &cfg_needed);
+                        QUERY_SERVICE_CONFIGW *cfg = cfg_needed ? malloc(cfg_needed) : NULL;
+                        if (cfg != NULL && QueryServiceConfigW(svc, cfg, cfg_needed, &cfg_needed) &&
+                            cfg->lpBinaryPathName != NULL) {
+                            c->target = utf16_to_utf8(cfg->lpBinaryPathName);
+                        }
+                        free(cfg);
+                        CloseServiceHandle(svc);
+                    }
+                }
+            }
+            free(name);
+            free(display);
+        }
+    }
+    free(buf);
+    CloseServiceHandle(scm);
+    return st;
+}
+
+/* Découpe une ligne CSV de schtasks (champs entre guillemets). */
+static size_t csv_fields(char *line, char **fields, size_t max)
+{
+    size_t n = 0;
+    char *p = line;
+    while (*p && n < max) {
+        if (*p == '"') {
+            p++;
+            fields[n++] = p;
+            char *q = strchr(p, '"');
+            if (q == NULL) {
+                break;
+            }
+            *q = '\0';
+            p = q + 1;
+            if (*p == ',') {
+                p++;
+            }
+        } else {
+            fields[n++] = p;
+            char *q = strchr(p, ',');
+            if (q == NULL) {
+                break;
+            }
+            *q = '\0';
+            p = q + 1;
+        }
+    }
+    return n;
+}
+
+/* Tâches planifiées, lues avec « schtasks /query /fo csv /v /nh ». */
+static kd_status scan_tasks(kd_candidate_list *out)
+{
+    SECURITY_ATTRIBUTES sa = {sizeof sa, NULL, TRUE};
+    HANDLE read_end = NULL, write_end = NULL;
+    if (!CreatePipe(&read_end, &write_end, &sa, 0)) {
+        return KD_OK;
+    }
+    SetHandleInformation(read_end, HANDLE_FLAG_INHERIT, 0);
+    STARTUPINFOW si = {0};
+    si.cb = sizeof si;
+    si.dwFlags = STARTF_USESTDHANDLES;
+    si.hStdOutput = write_end;
+    si.hStdError = write_end;
+    PROCESS_INFORMATION pi = {0};
+    wchar_t cmd[] = L"schtasks.exe /query /fo csv /v /nh";
+    BOOL started = CreateProcessW(NULL, cmd, NULL, NULL, TRUE, CREATE_NO_WINDOW, NULL, NULL, &si, &pi);
+    CloseHandle(write_end);
+    if (!started) {
+        CloseHandle(read_end);
+        return KD_OK;
+    }
+
+    /* Lecture complète de la sortie (encodée dans la page de code OEM). */
+    size_t cap = 1 << 16, len = 0;
+    char *raw = malloc(cap);
+    DWORD got = 0;
+    while (raw != NULL && ReadFile(read_end, raw + len, (DWORD)(cap - len - 1), &got, NULL) && got > 0) {
+        len += got;
+        if (cap - len < 4096) {
+            char *bigger = realloc(raw, cap * 2);
+            if (bigger == NULL) {
+                break;
+            }
+            raw = bigger;
+            cap *= 2;
+        }
+    }
+    CloseHandle(read_end);
+    WaitForSingleObject(pi.hProcess, 15000);
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
+    if (raw == NULL) {
+        return KD_OK;
+    }
+    raw[len] = '\0';
+    int wn = MultiByteToWideChar(CP_OEMCP, 0, raw, (int)len, NULL, 0);
+    wchar_t *wide = wn > 0 ? malloc(((size_t)wn + 1) * sizeof *wide) : NULL;
+    if (wide != NULL) {
+        MultiByteToWideChar(CP_OEMCP, 0, raw, (int)len, wide, wn);
+        wide[wn] = L'\0';
+    }
+    free(raw);
+    char *text = wide ? utf16_to_utf8(wide) : NULL;
+    free(wide);
+    if (text == NULL) {
+        return KD_OK;
+    }
+
+    kd_status st = KD_OK;
+    char *save = NULL;
+    for (char *line = strtok_s(text, "\r\n", &save); st == KD_OK && line != NULL;
+         line = strtok_s(NULL, "\r\n", &save)) {
+        char *fields[32];
+        size_t n = csv_fields(line, fields, 32);
+        /* 1 : nom de la tâche (« \Dossier\Nom ») ; 8 : programme lancé. */
+        if (n < 9 || fields[1][0] != '\\') {
+            continue;
+        }
+        const char *last = strrchr(fields[1], '\\');
+        const char *name = last ? last + 1 : fields[1];
+        st = kd_candidate_add(out, KD_LEFTOVER_TASK, KD_ROLE_TASK, fields[1], name, NULL);
+        if (st == KD_OK) {
+            kd_candidate *c = &out->items[out->count - 1];
+            c->needs_admin = true;
+            c->target = kd_strdup(fields[8]);
+        }
+    }
+    free(text);
+    return st;
+}
+
+kd_status kd_sys_candidates(const kd_app *app, kd_candidate_list *out, const volatile int *cancel)
+{
+    kd_status st = KD_OK;
+
+    /* Dossier d'installation et entrée de la liste des programmes. */
+    if (app->location != NULL) {
+        st = kd_candidate_add(out, KD_LEFTOVER_DIR, KD_ROLE_APP, app->location, app->name, NULL);
+        if (st == KD_OK) {
+            out->items[out->count - 1].owned = true;
+            out->items[out->count - 1].needs_admin = true;
+        }
+    }
+    if (st == KD_OK && app->id != NULL) {
+        const char *sub = strchr(app->id, '\\');
+        const char *prefix = NULL;
+        if (strncmp(app->id, "HKLM64\\", 7) == 0) {
+            prefix = "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall";
+        } else if (strncmp(app->id, "HKLM32\\", 7) == 0) {
+            prefix = "HKLM\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall";
+        } else if (strncmp(app->id, "HKCU\\", 5) == 0) {
+            prefix = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall";
+        }
+        if (prefix != NULL && sub != NULL) {
+            char location[1024];
+            snprintf(location, sizeof location, "%s%s", prefix, sub);
+            st = kd_candidate_add(out, KD_LEFTOVER_REGISTRY, KD_ROLE_UNINSTALL, location, app->name, NULL);
+            if (st == KD_OK) {
+                out->items[out->count - 1].owned = true;
+                out->items[out->count - 1].needs_admin = strncmp(app->id, "HKCU", 4) != 0;
+            }
+        }
+    }
+
+    char *appdata = env_utf8(L"APPDATA");
+    char *local = env_utf8(L"LOCALAPPDATA");
+    char *programdata = env_utf8(L"PROGRAMDATA");
+    char *profile = env_utf8(L"USERPROFILE");
+    char *pf = env_utf8(L"ProgramFiles");
+    char *pf86 = env_utf8(L"ProgramFiles(x86)");
+    char *pub = env_utf8(L"PUBLIC");
+    char path[2048];
+
+    struct {
+        const char *base;
+        const char *sub;
+        int depth;
+        scan_opts o;
+    } roots[] = {
+        {appdata, "", 2, {KD_LEFTOVER_FILE, KD_ROLE_DATA, false, false, false, false}},
+        {local, "", 2, {KD_LEFTOVER_FILE, KD_ROLE_DATA, false, false, false, false}},
+        {local, "\\Programs", 1, {KD_LEFTOVER_FILE, KD_ROLE_APP, false, false, false, false}},
+        {programdata, "", 2, {KD_LEFTOVER_FILE, KD_ROLE_DATA, true, false, false, false}},
+        {pf, "", 2, {KD_LEFTOVER_FILE, KD_ROLE_APP, true, false, false, false}},
+        {pf86, "", 2, {KD_LEFTOVER_FILE, KD_ROLE_APP, true, false, false, false}},
+        {profile, "", 1, {KD_LEFTOVER_FILE, KD_ROLE_DATA, false, true, false, true}},
+        {profile, "\\Documents\\My Games", 1, {KD_LEFTOVER_FILE, KD_ROLE_DATA, false, false, false, false}},
+        {profile, "\\Saved Games", 1, {KD_LEFTOVER_FILE, KD_ROLE_DATA, false, false, false, false}},
+        {appdata, "\\Microsoft\\Windows\\Start Menu\\Programs", 2,
+         {KD_LEFTOVER_SHORTCUT, KD_ROLE_SHORTCUT, false, false, false, false}},
+        {programdata, "\\Microsoft\\Windows\\Start Menu\\Programs", 2,
+         {KD_LEFTOVER_SHORTCUT, KD_ROLE_SHORTCUT, true, false, false, false}},
+        {profile, "\\Desktop", 1, {KD_LEFTOVER_SHORTCUT, KD_ROLE_SHORTCUT, false, false, true, false}},
+        {pub, "\\Desktop", 1, {KD_LEFTOVER_SHORTCUT, KD_ROLE_SHORTCUT, true, false, true, false}},
+    };
+    for (size_t i = 0; st == KD_OK && i < sizeof roots / sizeof roots[0]; i++) {
+        if (roots[i].base == NULL) {
+            continue;
+        }
+        snprintf(path, sizeof path, "%s%s", roots[i].base, roots[i].sub);
+        /* Le parent d'un élément du premier niveau est le dossier racine :
+         * « My Games », « Saved Games » signalent des données personnelles. */
+        const char *parent = roots[i].sub[0] ? strrchr(roots[i].sub, '\\') + 1 : NULL;
+        st = scan_root(out, path, roots[i].depth, parent, &roots[i].o, cancel);
+    }
+    free(appdata);
+    free(local);
+    free(programdata);
+    free(profile);
+    free(pf);
+    free(pf86);
+    free(pub);
+
+    if (st == KD_OK) {
+        st = scan_registry(out, HKEY_CURRENT_USER, "HKCU", 0, L"Software", "Software", 2, NULL, false);
+    }
+    if (st == KD_OK) {
+        st = scan_registry(out, HKEY_LOCAL_MACHINE, "HKLM", KEY_WOW64_64KEY, L"SOFTWARE", "SOFTWARE", 2, NULL, true);
+    }
+    if (st == KD_OK) {
+        st = scan_registry(out, HKEY_LOCAL_MACHINE, "HKLM", KEY_WOW64_64KEY, L"SOFTWARE\\WOW6432Node",
+                           "SOFTWARE\\WOW6432Node", 2, NULL, true);
+    }
+    if (st == KD_OK && !(cancel && *cancel)) {
+        st = scan_services(out);
+    }
+    if (st == KD_OK && !(cancel && *cancel)) {
+        st = scan_tasks(out);
+    }
+    return st;
 }

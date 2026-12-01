@@ -8,6 +8,7 @@
 #include "config.h"
 #include "format.h"
 #include "kondo-item.h"
+#include "kondo-review.h"
 
 /* Largeurs des colonnes, partagées par l'en-tête et les lignes. */
 enum {
@@ -18,7 +19,8 @@ enum {
     COL_INSTALLED = 130,
     COL_GAP = 24,
     ICON_PIXELS = 64, /* 32 points, écran Retina */
-    WIDE_MIN = 1280,  /* en dessous, colonnes secondaires masquées (ADR-020) */
+    MIN_WIDTH = 1280, /* taille minimale de la fenêtre (ADR-020) */
+    MIN_HEIGHT = 800,
 };
 
 /* ---------- Travaux en arrière-plan ---------- */
@@ -78,6 +80,11 @@ struct _KondoWindow {
     GtkLabel *selection_label;
     GtkLabel *uninstall_label;
     GtkLabel *version_label;
+    GtkStack *main_stack;
+    GtkStack *header_start_stack;
+    GtkStack *header_center_stack;
+    GtkStack *header_end_stack;
+    KondoReview *review;
 
     GtkWidget *head_arrows[5]; /* une flèche par clé de tri */
 
@@ -93,16 +100,12 @@ struct _KondoWindow {
     kd_sort_key sort_key;
     gboolean descending;
     gboolean show_system;
-    gboolean wide;
     gboolean loaded;
     gboolean syncing;       /* garde contre les boucles de signaux */
     guint refresh_source;   /* mise à jour groupée pendant le scan */
 };
 
 G_DEFINE_FINAL_TYPE(KondoWindow, kondo_window, GTK_TYPE_APPLICATION_WINDOW)
-
-enum { PROP_0, PROP_WIDE, N_PROPS };
-static GParamSpec *props[N_PROPS];
 
 static void refresh_all(KondoWindow *self);
 static void schedule_refresh(KondoWindow *self);
@@ -461,6 +464,7 @@ static GtkWidget *fixed_label(int width, float xalign, const char *css_class)
 static void setup_row(GtkSignalListItemFactory *factory, GtkListItem *li, KondoWindow *self)
 {
     (void)factory;
+    (void)self;
     RowWidgets *w = g_new0(RowWidgets, 1);
 
     GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
@@ -524,8 +528,6 @@ static void setup_row(GtkSignalListItemFactory *factory, GtkListItem *li, KondoW
     gtk_widget_add_css_class(w->installed, "muted");
     gtk_box_append(GTK_BOX(row), w->last);
     gtk_box_append(GTK_BOX(row), w->installed);
-    g_object_bind_property(self, "wide", w->last, "visible", G_BINDING_SYNC_CREATE);
-    g_object_bind_property(self, "wide", w->installed, "visible", G_BINDING_SYNC_CREATE);
 
     g_object_set_data_full(G_OBJECT(li), "row-widgets", w, g_free);
     gtk_list_item_set_child(li, row);
@@ -634,8 +636,6 @@ static void build_header(KondoWindow *self)
     GtkWidget *installed = header_button(self, _("Installé le"), KD_SORT_INSTALL_DATE, COL_INSTALLED, FALSE);
     gtk_box_append(self->list_header, last);
     gtk_box_append(self->list_header, installed);
-    g_object_bind_property(self, "wide", last, "visible", G_BINDING_SYNC_CREATE);
-    g_object_bind_property(self, "wide", installed, "visible", G_BINDING_SYNC_CREATE);
 }
 
 /* ---------- Signaux de l'interface ---------- */
@@ -893,6 +893,144 @@ static void start_job(KondoWindow *self, GTaskThreadFunc func)
     g_task_run_in_thread(task, func);
 }
 
+/* ---------- Analyse des restes et revue (F2.4, F3) ---------- */
+
+typedef struct {
+    KondoJobs *jobs;
+    KondoItem *item;
+} AnalysisData;
+
+static void analysis_data_free(gpointer data)
+{
+    AnalysisData *d = data;
+    jobs_unref(d->jobs);
+    g_object_unref(d->item);
+    g_free(d);
+}
+
+static void analysis_thread(GTask *task, gpointer source, gpointer data, GCancellable *cancellable)
+{
+    (void)source;
+    (void)cancellable;
+    AnalysisData *d = data;
+    kd_leftovers *leftovers = NULL;
+    if (kd_leftovers_find(kondo_item_get_inventory(d->item), kondo_item_get_index(d->item), &leftovers,
+                          &d->jobs->cancel) != KD_OK) {
+        g_task_return_new_error(task, G_IO_ERROR, G_IO_ERROR_FAILED, "%s", kd_last_error());
+        return;
+    }
+    g_task_return_pointer(task, leftovers, (GDestroyNotify)kd_leftovers_free);
+}
+
+static void on_analysis_done(GObject *source, GAsyncResult *result, gpointer data)
+{
+    (void)source;
+    (void)data;
+    AnalysisData *d = g_task_get_task_data(G_TASK(result));
+    g_autoptr(GError) error = NULL;
+    kd_leftovers *leftovers = g_task_propagate_pointer(G_TASK(result), &error);
+    if (d->jobs->cancel) {
+        kd_leftovers_free(leftovers);
+        return;
+    }
+    if (leftovers != NULL) {
+        kondo_item_set_leftovers(d->item, leftovers);
+    } else {
+        kondo_item_set_analysis_failed(d->item, error ? error->message : "?");
+    }
+}
+
+/* L'analyse démarre dès qu'un logiciel est coché, pour que la revue soit
+ * prête quand on l'ouvre (F2.4). Lecture seule. */
+static void on_item_selected_changed(KondoItem *item, GParamSpec *pspec, KondoWindow *self)
+{
+    (void)pspec;
+    if (!kondo_item_get_selected(item) || kondo_item_get_analysis_state(item) != KONDO_ANALYSIS_NONE) {
+        return;
+    }
+    kondo_item_set_analysis_running(item);
+    AnalysisData *d = g_new0(AnalysisData, 1);
+    d->jobs = g_atomic_rc_box_acquire(self->jobs);
+    d->item = g_object_ref(item);
+    g_autoptr(GTask) task = g_task_new(NULL, NULL, on_analysis_done, NULL);
+    g_task_set_task_data(task, d, analysis_data_free);
+    g_task_run_in_thread(task, analysis_thread);
+}
+
+static gboolean review_visible(KondoWindow *self)
+{
+    return g_strcmp0(gtk_stack_get_visible_child_name(self->main_stack), "review") == 0;
+}
+
+static void show_page(KondoWindow *self, const char *page)
+{
+    gboolean review = g_strcmp0(page, "review") == 0;
+    /* La revue glisse depuis la droite et occupe tout l'écran (F2.4). */
+    gtk_stack_set_transition_type(self->main_stack, review ? GTK_STACK_TRANSITION_TYPE_SLIDE_LEFT
+                                                           : GTK_STACK_TRANSITION_TYPE_SLIDE_RIGHT);
+    gtk_stack_set_visible_child_name(self->main_stack, page);
+    gtk_stack_set_visible_child_name(self->header_start_stack, page);
+    gtk_stack_set_visible_child_name(self->header_center_stack, page);
+    gtk_stack_set_visible_child_name(self->header_end_stack, page);
+}
+
+static void on_review_back(gpointer data)
+{
+    KondoWindow *self = data;
+    show_page(self, "list");
+    refresh_all(self);
+}
+
+static void on_review_remove(KondoItem *item, gpointer data)
+{
+    KondoWindow *self = data;
+    kondo_item_set_selected(item, FALSE);
+    kondo_review_remove_item(self->review, item);
+    update_selection(self);
+    if (kondo_review_get_n_items(self->review) == 0) {
+        on_review_back(self);
+    }
+}
+
+static int compare_by_size_desc(gconstpointer a, gconstpointer b)
+{
+    gint64 sa = kondo_item_get_size(*(KondoItem *const *)a);
+    gint64 sb = kondo_item_get_size(*(KondoItem *const *)b);
+    return (sa < sb) - (sa > sb);
+}
+
+static void on_open_review(KondoWindow *self)
+{
+    g_autoptr(GPtrArray) items = g_ptr_array_new_with_free_func(g_object_unref);
+    guint n = g_list_model_get_n_items(G_LIST_MODEL(self->store));
+    for (guint i = 0; i < n; i++) {
+        KondoItem *item = g_list_model_get_item(G_LIST_MODEL(self->store), i);
+        if (kondo_item_get_selected(item)) {
+            g_ptr_array_add(items, item);
+        } else {
+            g_object_unref(item);
+        }
+    }
+    if (items->len == 0) {
+        return;
+    }
+    g_ptr_array_sort(items, compare_by_size_desc);
+    kondo_review_set_items(self->review, items);
+    show_page(self, "review");
+}
+
+static gboolean on_escape(GtkWidget *widget, GVariant *args, gpointer data)
+{
+    (void)args;
+    (void)data;
+    KondoWindow *self = KONDO_WINDOW(widget);
+    if (!review_visible(self)) {
+        return FALSE;
+    }
+    on_review_back(self);
+    return TRUE;
+}
+
 /* ---------- Inventaire (F1.1) ---------- */
 
 static void inventory_thread(GTask *task, gpointer source, gpointer data, GCancellable *cancellable)
@@ -911,6 +1049,19 @@ static void inventory_thread(GTask *task, gpointer source, gpointer data, GCance
 static void demo_select(KondoWindow *self)
 {
     /* Pour les captures de développement : coche les N premiers logiciels affichés. */
+    /* KONDO_DEMO_APPS="CLion,Android Studio" : coche ces logiciels par leur nom. */
+    const char *names = g_getenv("KONDO_DEMO_APPS");
+    if (names != NULL) {
+        g_auto(GStrv) wanted = g_strsplit(names, ",", -1);
+        guint n = g_list_model_get_n_items(G_LIST_MODEL(self->store));
+        for (guint i = 0; i < n; i++) {
+            g_autoptr(KondoItem) it = g_list_model_get_item(G_LIST_MODEL(self->store), i);
+            if (g_strv_contains((const char *const *)wanted, kondo_item_get_app(it)->name)) {
+                kondo_item_set_selected(it, TRUE);
+            }
+        }
+        return;
+    }
     const char *env = g_getenv("KONDO_DEMO_SELECT");
     guint count = env ? (guint)g_ascii_strtoull(env, NULL, 10) : 0;
     guint shown = g_list_model_get_n_items(G_LIST_MODEL(self->sorted));
@@ -944,6 +1095,7 @@ static void on_inventory_loaded(GObject *source, GAsyncResult *result, gpointer 
     KondoInventory *shared = kondo_inventory_new(inv);
     for (size_t i = 0; i < inv->count; i++) {
         g_autoptr(KondoItem) item = kondo_item_new(shared, &inv->apps[i]);
+        g_signal_connect_object(item, "notify::selected", G_CALLBACK(on_item_selected_changed), self, 0);
         g_list_store_append(self->store, item);
     }
     kondo_inventory_unref(shared);
@@ -955,24 +1107,6 @@ static void on_inventory_loaded(GObject *source, GAsyncResult *result, gpointer 
 }
 
 /* ---------- Fenêtre : taille mémorisée, largeur, capture ---------- */
-
-static void on_surface_width(GdkSurface *surface, GParamSpec *pspec, KondoWindow *self)
-{
-    (void)pspec;
-    gboolean wide = gdk_surface_get_width(surface) >= WIDE_MIN;
-    if (wide != self->wide) {
-        self->wide = wide;
-        g_object_notify_by_pspec(G_OBJECT(self), props[PROP_WIDE]);
-    }
-}
-
-static void on_realize(GtkWidget *widget)
-{
-    KondoWindow *self = KONDO_WINDOW(widget);
-    GdkSurface *surface = gtk_native_get_surface(GTK_NATIVE(widget));
-    g_signal_connect_object(surface, "notify::width", G_CALLBACK(on_surface_width), self, 0);
-    on_surface_width(surface, NULL, self);
-}
 
 static void save_setting_int(KondoWindow *self, const char *key, int value)
 {
@@ -1012,6 +1146,32 @@ static gboolean take_screenshot(gpointer data)
     if (g_object_get_data(G_OBJECT(self), "sizes-done") == NULL) {
         return G_SOURCE_CONTINUE;
     }
+    /* KONDO_DEMO_REVIEW=1 : ouvre la revue une fois les analyses terminées. */
+    if (g_getenv("KONDO_DEMO_REVIEW") != NULL) {
+        guint n = g_list_model_get_n_items(G_LIST_MODEL(self->store));
+        for (guint i = 0; i < n; i++) {
+            g_autoptr(KondoItem) it = g_list_model_get_item(G_LIST_MODEL(self->store), i);
+            KondoAnalysisState st = kondo_item_get_analysis_state(it);
+            if (kondo_item_get_selected(it) && (st == KONDO_ANALYSIS_NONE || st == KONDO_ANALYSIS_RUNNING)) {
+                return G_SOURCE_CONTINUE;
+            }
+        }
+        int waited = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(self), "review-wait"));
+        if (!review_visible(self)) {
+            on_open_review(self);
+        }
+        /* KONDO_DEMO_SCROLL=600 : fait défiler la revue avant la capture. */
+        const char *scroll = g_getenv("KONDO_DEMO_SCROLL");
+        if (scroll != NULL && waited == 2) {
+            GtkWidget *scroller = gtk_widget_get_first_child(kondo_review_get_content(self->review));
+            GtkAdjustment *adj = gtk_scrolled_window_get_vadjustment(GTK_SCROLLED_WINDOW(scroller));
+            gtk_adjustment_set_value(adj, g_ascii_strtod(scroll, NULL));
+        }
+        if (waited < 3) { /* laisse la transition se terminer */
+            g_object_set_data(G_OBJECT(self), "review-wait", GINT_TO_POINTER(waited + 1));
+            return G_SOURCE_CONTINUE;
+        }
+    }
     const char *path = g_getenv("KONDO_SCREENSHOT");
     int w = gtk_widget_get_width(GTK_WIDGET(self));
     int h = gtk_widget_get_height(GTK_WIDGET(self));
@@ -1030,18 +1190,6 @@ static gboolean take_screenshot(gpointer data)
 
 /* ---------- GObject ---------- */
 
-static void kondo_window_get_property(GObject *object, guint id, GValue *value, GParamSpec *pspec)
-{
-    KondoWindow *self = KONDO_WINDOW(object);
-    switch (id) {
-    case PROP_WIDE:
-        g_value_set_boolean(value, self->wide);
-        break;
-    default:
-        G_OBJECT_WARN_INVALID_PROPERTY_ID(object, id, pspec);
-    }
-}
-
 static void kondo_window_dispose(GObject *object)
 {
     KondoWindow *self = KONDO_WINDOW(object);
@@ -1051,6 +1199,7 @@ static void kondo_window_dispose(GObject *object)
         self->jobs = NULL;
     }
     g_clear_handle_id(&self->refresh_source, g_source_remove);
+    g_clear_pointer(&self->review, kondo_review_free);
     /* GtkWindow détache lui-même ses enfants, barre de titre comprise. */
     G_OBJECT_CLASS(kondo_window_parent_class)->dispose(object);
 }
@@ -1069,13 +1218,9 @@ static void kondo_window_class_init(KondoWindowClass *klass)
 {
     GObjectClass *object_class = G_OBJECT_CLASS(klass);
     GtkWidgetClass *widget_class = GTK_WIDGET_CLASS(klass);
-    object_class->get_property = kondo_window_get_property;
     object_class->dispose = kondo_window_dispose;
     object_class->finalize = kondo_window_finalize;
 
-    props[PROP_WIDE] = g_param_spec_boolean("wide", NULL, NULL, TRUE,
-                                            G_PARAM_READABLE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY);
-    g_object_class_install_properties(object_class, N_PROPS, props);
 
     gtk_widget_class_set_template_from_resource(widget_class, "/io/github/riyuatarashi/Kondo/ui/window.ui");
 #define BIND(name) gtk_widget_class_bind_template_child(widget_class, KondoWindow, name)
@@ -1105,6 +1250,10 @@ static void kondo_window_class_init(KondoWindowClass *klass)
     BIND(selection_label);
     BIND(uninstall_label);
     BIND(version_label);
+    BIND(main_stack);
+    BIND(header_start_stack);
+    BIND(header_center_stack);
+    BIND(header_end_stack);
 #undef BIND
     gtk_widget_class_bind_template_callback(widget_class, on_search_changed);
     gtk_widget_class_bind_template_callback(widget_class, on_chip_toggled);
@@ -1113,6 +1262,7 @@ static void kondo_window_class_init(KondoWindowClass *klass)
     gtk_widget_class_bind_template_callback(widget_class, on_unselect_all);
     gtk_widget_class_bind_template_callback(widget_class, on_system_state_set);
     gtk_widget_class_bind_template_callback(widget_class, on_sort_dropdown_changed);
+    gtk_widget_class_bind_template_callback(widget_class, on_open_review);
 }
 
 static gboolean focus_search(GtkWidget *widget, GVariant *args, gpointer data)
@@ -1126,7 +1276,7 @@ static gboolean focus_search(GtkWidget *widget, GVariant *args, gpointer data)
 static void kondo_window_init(KondoWindow *self)
 {
     gtk_widget_init_template(GTK_WIDGET(self));
-    self->wide = TRUE;
+    gtk_widget_set_size_request(GTK_WIDGET(self), MIN_WIDTH, MIN_HEIGHT);
     self->jobs = jobs_new(self);
 
     /* Boutons de fenêtre à gauche sur Mac, à droite sous Windows (ADR-020). */
@@ -1176,9 +1326,18 @@ static void kondo_window_init(KondoWindow *self)
 
     build_header(self);
     gtk_list_box_select_row(self->nav_list, self->nav_all);
+
+    /* Écran de revue (maquette 02) et ses deux parties de barre de titre. */
+    self->review = kondo_review_new(on_review_remove, on_review_back, self);
+    gtk_stack_add_named(self->main_stack, kondo_review_get_content(self->review), "review");
+    gtk_stack_add_named(self->header_start_stack, kondo_review_get_header_start(self->review), "review");
+    gtk_stack_add_named(self->header_center_stack, gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0), "review");
+    gtk_stack_add_named(self->header_end_stack, kondo_review_get_header_end(self->review), "review");
+    gtk_shortcut_controller_add_shortcut(
+        GTK_SHORTCUT_CONTROLLER(shortcuts),
+        gtk_shortcut_new(gtk_keyval_trigger_new(GDK_KEY_Escape, 0), gtk_callback_action_new(on_escape, NULL, NULL)));
     apply_sort(self, KD_SORT_SIZE, TRUE);
 
-    g_signal_connect(self, "realize", G_CALLBACK(on_realize), NULL);
     g_signal_connect(self, "close-request", G_CALLBACK(on_close_request), NULL);
     update_view(self);
 }
@@ -1188,8 +1347,9 @@ KondoWindow *kondo_window_new(GtkApplication *app, kd_db *db)
     KondoWindow *self = g_object_new(KONDO_TYPE_WINDOW, "application", app, NULL);
     self->db = db;
 
-    gtk_window_set_default_size(GTK_WINDOW(self), load_setting_int(self, "window.width", 1280),
-                                load_setting_int(self, "window.height", 800));
+    /* Taille mémorisée, jamais sous la taille minimale. */
+    gtk_window_set_default_size(GTK_WINDOW(self), MAX(load_setting_int(self, "window.width", MIN_WIDTH), MIN_WIDTH),
+                                MAX(load_setting_int(self, "window.height", MIN_HEIGHT), MIN_HEIGHT));
     if (load_setting_int(self, "window.maximized", 0)) {
         gtk_window_maximize(GTK_WINDOW(self));
     }

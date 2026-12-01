@@ -44,6 +44,7 @@ void kd_app_clear(kd_app *app)
     free(app->version);
     free(app->location);
     free(app->icon);
+    free(app->bundle_id);
     memset(app, 0, sizeof *app);
 }
 

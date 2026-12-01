@@ -23,5 +23,8 @@
     <file alias="icons/scalable/actions/kondo-check-symbolic.svg">data/icons/check.svg</file>
     <file alias="icons/scalable/actions/kondo-x-symbolic.svg">data/icons/x.svg</file>
     <file alias="icons/scalable/actions/kondo-package-symbolic.svg">data/icons/package.svg</file>
+    <file alias="icons/scalable/actions/kondo-arrow-left-symbolic.svg">data/icons/arrow-left.svg</file>
+    <file alias="icons/scalable/actions/kondo-chevron-right-symbolic.svg">data/icons/chevron-right.svg</file>
+    <file alias="icons/scalable/actions/kondo-flask-conical-symbolic.svg">data/icons/flask-conical.svg</file>
   </gresource>
 </gresources>
