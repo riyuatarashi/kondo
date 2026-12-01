@@ -10,3 +10,6 @@ CLAUDE.md
 # Fichiers des IDE
 .idea/
 .vscode/
+
+# Base de compilation générée par Meson (lien vers build/), propre à chaque machine
+/compile_commands.json
