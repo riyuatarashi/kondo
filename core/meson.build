@@ -26,7 +26,7 @@ else
   ]
 endif
 
-libkondo = static_library('kondo', core_src,
+libkondo = static_library('kondo-core', core_src,
   include_directories: include_directories('include', 'src'),
   dependencies: core_deps,
 )

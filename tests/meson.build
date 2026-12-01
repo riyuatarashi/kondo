@@ -9,4 +9,23 @@ test_core = executable('test-core', 'test_core.c',
   link_with: munit,
   include_directories: include_directories('../third_party/munit', '../core/src'),
 )
-test('core', test_core, protocol: 'exitcode', timeout: 120)
+# Un test Meson par test µnit, pour que les IDE (CLion) les listent et les
+# lancent un par un. Garder cette liste alignée sur le tableau de test_core.c.
+core_tests = [
+  'search/fold',
+  'search/matches',
+  'search/compare',
+  'size/measure',
+  'size/never-follows-links',
+  'size/fingerprint',
+  'db/roundtrip',
+  'inventory/load',
+]
+foreach name : core_tests
+  test(name, test_core,
+    args: ['/kondo/' + name],
+    suite: 'core',
+    protocol: 'exitcode',
+    timeout: 120,
+  )
+endforeach
