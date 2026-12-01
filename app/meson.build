@@ -2,7 +2,7 @@
 # Application GTK 4 (ADR-016, ADR-019).
 gnome = import('gnome')
 
-gtk = dependency('gtk4', version: '>= 4.12')
+gtk = dependency('gtk4', version: '>= 4.18')
 intl = dependency('intl', required: false)
 
 conf = configuration_data()

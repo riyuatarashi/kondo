@@ -198,6 +198,12 @@ static void apply_sort(KondoWindow *self, kd_sort_key key, gboolean descending)
             continue;
         }
         gtk_widget_set_visible(self->head_arrows[k], k == (int)key);
+        GtkWidget *button = gtk_widget_get_ancestor(self->head_arrows[k], GTK_TYPE_BUTTON);
+        if (k == (int)key) {
+            gtk_widget_add_css_class(button, "sorted");
+        } else {
+            gtk_widget_remove_css_class(button, "sorted");
+        }
         gtk_image_set_from_icon_name(GTK_IMAGE(self->head_arrows[k]),
                                      descending ? "kondo-arrow-down-symbolic" : "kondo-arrow-up-symbolic");
     }
@@ -262,7 +268,7 @@ static void update_counts(KondoWindow *self)
     g_autofree char *count = g_strdup_printf(ngettext("%u logiciel", "%u logiciels", shown), shown);
     g_autofree char *size = kondo_format_size(total);
     g_autofree char *markup =
-        g_markup_printf_escaped(_("<span weight=\"500\">%s</span> · %s au total"), count, size);
+        g_markup_printf_escaped(_("<span weight=\"500\" foreground=\"#171717\">%s</span> · %s au total"), count, size);
     gtk_label_set_markup(self->summary_label, markup);
 }
 
@@ -284,7 +290,7 @@ static void update_selection(KondoWindow *self)
         g_autofree char *count = g_strdup_printf(ngettext("%u sélectionné", "%u sélectionnés", selected), selected);
         g_autofree char *size = kondo_format_size(total);
         g_autofree char *markup =
-            g_markup_printf_escaped(_("<span weight=\"500\">%s</span> · ≈ %s à libérer"), count, size);
+            g_markup_printf_escaped(_("<span weight=\"500\">%s</span> <span foreground=\"#737373\">· ≈ %s à libérer</span>"), count, size);
         gtk_label_set_markup(self->selection_label, markup);
         g_autofree char *action =
             g_strdup_printf(ngettext("Désinstaller %u logiciel", "Désinstaller %u logiciels", selected), selected);
@@ -349,6 +355,7 @@ static void schedule_refresh(KondoWindow *self)
 /* ---------- Lignes de la liste ---------- */
 
 typedef struct {
+    GtkWidget *row;
     GtkWidget *check;
     GtkWidget *picture;
     GtkWidget *initial;
@@ -391,6 +398,16 @@ static void row_update_icon(RowWidgets *w)
     gtk_widget_set_visible(w->initial, icon == NULL);
 }
 
+/* Ligne cochée : fond gris clair, comme sur la maquette. */
+static void row_update_checked(RowWidgets *w, gboolean checked)
+{
+    if (checked) {
+        gtk_widget_add_css_class(w->row, "checked");
+    } else {
+        gtk_widget_remove_css_class(w->row, "checked");
+    }
+}
+
 static void on_item_size(KondoItem *item, GParamSpec *pspec, RowWidgets *w)
 {
     (void)item;
@@ -409,6 +426,7 @@ static void on_item_selected(KondoItem *item, GParamSpec *pspec, RowWidgets *w)
 {
     (void)pspec;
     gboolean active = kondo_item_get_selected(item);
+    row_update_checked(w, active);
     if (gtk_check_button_get_active(GTK_CHECK_BUTTON(w->check)) != active) {
         gtk_check_button_set_active(GTK_CHECK_BUTTON(w->check), active);
     }
@@ -420,6 +438,7 @@ static void on_row_check_toggled(GtkCheckButton *check, RowWidgets *w)
         return;
     }
     gboolean active = gtk_check_button_get_active(check);
+    row_update_checked(w, active);
     if (kondo_item_get_selected(w->item) != active) {
         kondo_item_set_selected(w->item, active);
         KondoWindow *self = KONDO_WINDOW(gtk_widget_get_root(GTK_WIDGET(check)));
@@ -446,6 +465,7 @@ static void setup_row(GtkSignalListItemFactory *factory, GtkListItem *li, KondoW
 
     GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
     gtk_widget_add_css_class(row, "app-row");
+    w->row = row;
 
     w->check = gtk_check_button_new();
     gtk_widget_set_size_request(w->check, COL_CHECK, -1);
@@ -485,6 +505,7 @@ static void setup_row(GtkSignalListItemFactory *factory, GtkListItem *li, KondoW
     gtk_box_append(GTK_BOX(row), names);
 
     w->source = fixed_label(COL_SOURCE, 0, "cell");
+    gtk_widget_add_css_class(w->source, "muted");
     gtk_box_append(GTK_BOX(row), w->source);
 
     GtkWidget *size_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
@@ -500,6 +521,7 @@ static void setup_row(GtkSignalListItemFactory *factory, GtkListItem *li, KondoW
     w->last = fixed_label(COL_LAST, 0, "cell");
     gtk_widget_set_margin_start(w->last, COL_GAP);
     w->installed = fixed_label(COL_INSTALLED, 0, "cell");
+    gtk_widget_add_css_class(w->installed, "muted");
     gtk_box_append(GTK_BOX(row), w->last);
     gtk_box_append(GTK_BOX(row), w->installed);
     g_object_bind_property(self, "wide", w->last, "visible", G_BINDING_SYNC_CREATE);
@@ -538,6 +560,7 @@ static void bind_row(GtkSignalListItemFactory *factory, GtkListItem *li, KondoWi
     gtk_label_set_label(GTK_LABEL(w->installed), installed);
 
     gtk_check_button_set_active(GTK_CHECK_BUTTON(w->check), kondo_item_get_selected(item));
+    row_update_checked(w, kondo_item_get_selected(item));
     w->item = item;
     row_update_size(w);
     row_update_icon(w);
@@ -1109,12 +1132,21 @@ static void kondo_window_init(KondoWindow *self)
     /* Boutons de fenêtre à gauche sur Mac, à droite sous Windows (ADR-020). */
     gtk_header_bar_set_decoration_layout(self->header, is_mac() ? "close,minimize,maximize:"
                                                                 : ":minimize,maximize,close");
-    if (is_mac()) {
-        gtk_widget_add_css_class(GTK_WIDGET(self), "mac");
-    }
+#ifdef __APPLE__
+    /* Vrais boutons de fenêtre de macOS (style Liquid Glass depuis macOS 26). */
+    gtk_header_bar_set_use_native_controls(self->header, TRUE);
+    gtk_widget_add_css_class(GTK_WIDGET(self), "mac");
+#endif
     gtk_label_set_label(self->shortcut_label, is_mac() ? "⌘ K" : "Ctrl K");
     gtk_label_set_label(self->source_label, is_mac() ? _("Installés sur ce Mac") : _("Installés sur Windows"));
     gtk_label_set_label(self->version_label, "v" KONDO_VERSION);
+
+    /* Paramètres : roue dentée et Cmd , (Ctrl , sous Windows). L'écran des
+     * paramètres (F8.5) n'existe pas encore : l'action reste désactivée. */
+    GSimpleAction *preferences = g_simple_action_new("preferences", NULL);
+    g_simple_action_set_enabled(preferences, FALSE);
+    g_action_map_add_action(G_ACTION_MAP(self), G_ACTION(preferences));
+    g_object_unref(preferences);
 
     /* Ctrl K sous Windows, Cmd K sous macOS : aller à la recherche (F8.4). */
     GtkEventController *shortcuts = gtk_shortcut_controller_new();

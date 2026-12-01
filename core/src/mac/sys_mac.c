@@ -129,6 +129,13 @@ static kd_status add_bundle(const char *path, const struct stat *st, kd_app_list
         CFRelease(url);
     }
 
+    app.publisher = publisher_from_signature(path);
+    /* Les apps d'Apple distribuées par l'App Store (Xcode…) ne portent pas le
+     * nom d'Apple dans leur certificat : on le déduit de l'identifiant. */
+    if (app.publisher == NULL && bundle_id != NULL && strncmp(bundle_id, "com.apple.", 10) == 0) {
+        app.publisher = kd_strdup("Apple");
+    }
+
     size_t idn = strlen(path) + (bundle_id ? strlen(bundle_id) : 0) + 8;
     app.id = malloc(idn);
     if (app.id != NULL) {
@@ -137,8 +144,6 @@ static kd_status add_bundle(const char *path, const struct stat *st, kd_app_list
         snprintf(app.id, idn, "mac:%s:%s", bundle_id ? bundle_id : "", path);
     }
     free(bundle_id);
-
-    app.publisher = publisher_from_signature(path);
 
     CFStringRef cfpath = CFStringCreateWithFileSystemRepresentation(NULL, path);
     MDItemRef item = cfpath ? MDItemCreate(NULL, cfpath) : NULL;

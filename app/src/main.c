@@ -20,6 +20,8 @@
 
 #define RESOURCE_BASE "/io/github/riyuatarashi/Kondo"
 
+/* Inter en fichiers statiques : CoreText (macOS) ne transmet pas à Pango les
+ * graisses d'une police variable. */
 static const char *const font_files[] = {
     "Inter-Regular.ttf",
     "Inter-Medium.ttf",
@@ -60,7 +62,6 @@ static void load_fonts(void)
     free(dir);
     g_mkdir_with_parents(fonts_dir, 0700);
 
-    PangoFontMap *map = pango_cairo_font_map_get_default();
     for (size_t i = 0; i < G_N_ELEMENTS(font_files); i++) {
         g_autofree char *resource = g_strconcat(RESOURCE_BASE "/fonts/", font_files[i], NULL);
         g_autoptr(GBytes) bytes = g_resources_lookup_data(resource, G_RESOURCE_LOOKUP_FLAGS_NONE, NULL);
@@ -74,12 +75,54 @@ static void load_fonts(void)
         if (g_stat(path, &st) != 0 || (gsize)st.st_size != size) {
             g_file_set_contents(path, data, (gssize)size, NULL);
         }
+#ifdef __APPLE__
+        /* Pango passe par CoreText, qui n'accepte pas l'ajout direct d'une
+         * police : on l'enregistre auprès de CoreText, avant que GTK ne
+         * lise la liste des polices (sinon elle reste invisible). */
+        if (!register_font_with_system(path)) {
+            g_warning("Police %s non chargée", font_files[i]);
+        }
+#else
         g_autoptr(GError) error = NULL;
-        if (!pango_font_map_add_font_file(map, path, &error) && !register_font_with_system(path)) {
+        if (!pango_font_map_add_font_file(pango_cairo_font_map_get_default(), path, &error) &&
+            !register_font_with_system(path)) {
             g_warning("Police %s non chargée : %s", font_files[i], error ? error->message : "?");
         }
+#endif
     }
 }
+
+#ifdef __APPLE__
+/* Messages connus du module macOS de GTK (synchronisation avec les écrans),
+ * sans effet sur Kondo et impossibles à corriger de notre côté. Masqués
+ * sauf avec KONDO_DEBUG=1 ; tout autre message reste affiché. */
+static const char *const known_gdk_noise[] = {
+    "gdk_frame_timings_presented() called on skipped frame",
+    "Duplicate call to gdk_frame_timings_presented()",
+    "gdk_display_link_source_pause: assertion",
+};
+
+static GLogWriterOutput log_writer(GLogLevelFlags level, const GLogField *fields, gsize n_fields, gpointer data)
+{
+    const char *domain = NULL;
+    const char *message = NULL;
+    for (gsize i = 0; i < n_fields; i++) {
+        if (g_strcmp0(fields[i].key, "GLIB_DOMAIN") == 0) {
+            domain = fields[i].value;
+        } else if (g_strcmp0(fields[i].key, "MESSAGE") == 0) {
+            message = fields[i].value;
+        }
+    }
+    if (g_strcmp0(domain, "Gdk") == 0 && message != NULL) {
+        for (size_t i = 0; i < G_N_ELEMENTS(known_gdk_noise); i++) {
+            if (strstr(message, known_gdk_noise[i]) != NULL) {
+                return G_LOG_WRITER_HANDLED;
+            }
+        }
+    }
+    return g_log_writer_default(level, fields, n_fields, data);
+}
+#endif
 
 static void load_css(void)
 {
@@ -102,10 +145,10 @@ static void on_activate(GtkApplication *app, gpointer data)
 
 static void on_startup(GtkApplication *app, gpointer data)
 {
-    (void)app;
     (void)data;
-    load_fonts();
     load_css();
+    const char *preferences[] = {"<Primary>comma", NULL};
+    gtk_application_set_accels_for_action(app, "win.preferences", preferences);
 }
 
 int main(int argc, char *argv[])
@@ -115,12 +158,24 @@ int main(int argc, char *argv[])
     bind_textdomain_codeset(GETTEXT_PACKAGE, "UTF-8");
     textdomain(GETTEXT_PACKAGE);
 
+#ifdef __APPLE__
+    if (g_strcmp0(g_getenv("KONDO_DEBUG"), "1") != 0) {
+        g_log_set_writer_func(log_writer, NULL, NULL);
+    }
+#endif
+
+    /* Avant toute création de fenêtre : voir load_fonts. */
+    load_fonts();
+
     kd_db *db = NULL;
     if (kd_db_open_default(&db) != KD_OK) {
         g_warning("Base locale indisponible, les réglages ne seront pas mémorisés : %s", kd_last_error());
     }
 
-    GtkApplication *app = gtk_application_new("io.github.riyuatarashi.Kondo", G_APPLICATION_DEFAULT_FLAGS);
+    /* En mode capture (développement), une instance indépendante de celle
+     * éventuellement déjà ouverte. */
+    GApplicationFlags flags = g_getenv("KONDO_SCREENSHOT") ? G_APPLICATION_NON_UNIQUE : G_APPLICATION_DEFAULT_FLAGS;
+    GtkApplication *app = gtk_application_new("io.github.riyuatarashi.Kondo", flags);
     g_signal_connect(app, "startup", G_CALLBACK(on_startup), NULL);
     g_signal_connect(app, "activate", G_CALLBACK(on_activate), db);
     int status = g_application_run(G_APPLICATION(app), argc, argv);

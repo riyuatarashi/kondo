@@ -1,117 +1,98 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* Feuille de style de Kondo (ADR-016, ADR-019) : rendu des maquettes basse
- * fidélité, en gris. Les couleurs définitives viendront en phase de design. */
+/* Feuille de style de Kondo (ADR-016, ADR-019). Les valeurs reprennent celles
+ * de la maquette 01 (basse fidélité, en gris) ; les couleurs définitives
+ * viendront en phase de design. */
 
-@define-color kd_bg #ffffff;
-@define-color kd_bg_soft #fafafa;
-@define-color kd_bg_hover #f5f5f5;
+@define-color kd_surface #ffffff;
+@define-color kd_chrome #fafafa;
+@define-color kd_hover #f4f4f5;
 @define-color kd_border #e5e5e5;
-@define-color kd_border_strong #d4d4d4;
+@define-color kd_box_border #d4d4d8;
 @define-color kd_text #171717;
-@define-color kd_text_dim #737373;
-@define-color kd_text_faint #a3a3a3;
-@define-color kd_primary #262626;
-@define-color kd_on_primary #ffffff;
+@define-color kd_text_muted #737373;
+@define-color kd_text_subtle #a3a3a3;
+@define-color kd_accent #18181b;
+@define-color kd_on_accent #ffffff;
 
 /* ---------- Base ---------- */
 
 window {
-  background: @kd_bg;
+  background: @kd_surface;
   color: @kd_text;
   font-family: "Inter", sans-serif;
   font-size: 14px;
 }
 
-.dim { color: @kd_text_dim; }
+.dim { color: @kd_text_muted; }
 
 /* ---------- Barre de titre intégrée (ADR-020) ---------- */
 
 headerbar {
-  background: @kd_bg;
+  background: @kd_surface;
   box-shadow: none;
   border-bottom: 1px solid @kd_border;
   min-height: 56px;
-  padding: 0 12px 0 16px;
+  padding: 0 16px 0 24px;
 }
 
+/* Sur Mac, les boutons natifs occupent la gauche : le titre se place après. */
 headerbar .app-title {
   font-size: 16px;
   font-weight: 600;
-  margin: 0 8px;
+  min-width: 192px;
 }
 
 .search {
   border: 1px solid @kd_border;
   border-radius: 8px;
-  background: @kd_bg;
-  min-height: 38px;
-  padding: 0 8px 0 12px;
+  background: @kd_surface;
+  min-height: 34px;
+  padding: 0 12px;
+  color: @kd_text_subtle;
+  box-shadow: 0 1px 2px alpha(black, 0.05);
 }
 
 .search:focus-within {
-  border-color: @kd_text_dim;
+  border-color: @kd_text_muted;
+}
+
+.search image {
+  -gtk-icon-size: 16px;
 }
 
 .search text {
   background: none;
+  color: @kd_text;
   font-size: 14px;
 }
 
 .search text > placeholder {
-  color: @kd_text_faint;
+  color: @kd_text_subtle;
 }
 
 .kbd {
   font-size: 12px;
-  color: @kd_text_dim;
+  color: @kd_text_muted;
   border: 1px solid @kd_border;
   border-radius: 4px;
-  padding: 1px 6px;
+  padding: 2px 6px;
 }
 
 .header-button {
   min-width: 36px;
   min-height: 36px;
-  color: @kd_text_dim;
+  border-radius: 8px;
+  color: @kd_text_muted;
 }
 
-/* Pastilles de fenêtre à la manière de macOS (ADR-020, F8.5). */
-window.mac windowcontrols {
-  margin: 22px 0;
+.header-button image {
+  -gtk-icon-size: 20px;
 }
-
-window.mac windowcontrols > button {
-  min-width: 12px;
-  min-height: 12px;
-  -gtk-icon-size: 8px;
-  padding: 0;
-  margin: 0 4px;
-  border-radius: 999px;
-  border: none;
-  box-shadow: none;
-}
-
-window.mac windowcontrols > button > image {
-  opacity: 0;
-  padding: 0;
-  margin: 0;
-  min-width: 0;
-  min-height: 0;
-  -gtk-icon-size: 8px;
-}
-
-window.mac windowcontrols > button:hover > image {
-  opacity: 0.6;
-}
-
-window.mac windowcontrols > button.close { background: #ff5f57; }
-window.mac windowcontrols > button.minimize { background: #febc2e; }
-window.mac windowcontrols > button.maximize { background: #28c840; }
 
 /* ---------- Panneau latéral ---------- */
 
 .sidebar {
-  background: @kd_bg_soft;
+  background: @kd_chrome;
   border-right: 1px solid @kd_border;
   padding: 16px 12px;
 }
@@ -121,27 +102,42 @@ window.mac windowcontrols > button.maximize { background: #28c840; }
 }
 
 .nav > row {
-  padding: 8px 10px;
+  min-height: 36px;
+  padding: 0 8px;
   border-radius: 8px;
-  border: 1px solid transparent;
-  margin-bottom: 2px;
-  color: @kd_text_dim;
+  color: @kd_text_muted;
+}
+
+.nav > row box {
+  min-height: 36px;
+}
+
+.nav > row image {
+  -gtk-icon-size: 16px;
+  color: @kd_text_subtle;
 }
 
 .nav > row:hover {
-  background: @kd_bg_hover;
+  background: @kd_hover;
 }
 
 .nav > row:selected {
-  background: @kd_bg;
-  border-color: @kd_border;
+  background: @kd_surface;
+  color: @kd_text;
+  font-weight: 500;
+  box-shadow: 0 0 0 1px @kd_border;
+}
+
+.nav > row:selected image {
   color: @kd_text;
 }
 
 .nav > row.nav-section {
-  padding: 16px 10px 6px;
-  font-size: 13px;
-  color: @kd_text_dim;
+  min-height: 0;
+  padding: 16px 8px 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: @kd_text_subtle;
 }
 
 .nav > row.nav-section:hover {
@@ -149,14 +145,16 @@ window.mac windowcontrols > button.maximize { background: #28c840; }
 }
 
 .count {
-  font-size: 13px;
-  color: @kd_text_faint;
+  font-size: 12px;
+  font-weight: 400;
+  color: @kd_text_subtle;
+  font-feature-settings: "tnum";
 }
 
 /* ---------- Contenu ---------- */
 
 .content {
-  padding: 32px 32px 0 32px;
+  padding: 24px 32px 0 32px;
 }
 
 .page-title {
@@ -166,38 +164,91 @@ window.mac windowcontrols > button.maximize { background: #28c840; }
 
 .summary {
   margin-top: 4px;
-  color: @kd_text_dim;
+  color: @kd_text_muted;
 }
 
 .filters {
-  margin: 24px 0 12px;
+  margin: 20px 0 8px;
 }
 
 .chip {
+  min-height: 30px;
+  padding: 0 12px;
   border: 1px solid @kd_border;
   border-radius: 999px;
-  background: @kd_bg;
-  padding: 6px 14px;
-  min-height: 0;
+  background: @kd_surface;
   box-shadow: none;
-  color: @kd_text_dim;
+  font-size: 13px;
+  font-weight: 400;
+  color: @kd_text_muted;
+}
+
+.chip:hover {
+  background: @kd_chrome;
 }
 
 .chip:checked {
   border-color: @kd_text;
   color: @kd_text;
-  background: @kd_bg;
+  font-weight: 500;
+  background: @kd_surface;
 }
 
-.chip .count { color: @kd_text_faint; }
+.chip image {
+  -gtk-icon-size: 14px;
+}
+
+.chip .count {
+  font-size: 13px;
+}
+
+/* Interrupteur 28 × 16 de la maquette. */
+switch {
+  min-width: 0;
+  min-height: 0;
+  padding: 2px;
+  border: none;
+  border-radius: 999px;
+  background: @kd_border;
+  box-shadow: none;
+}
+
+switch:checked {
+  background: @kd_accent;
+}
+
+switch > slider {
+  min-width: 12px;
+  min-height: 12px;
+  margin: 0;
+  border: none;
+  border-radius: 999px;
+  background: @kd_surface;
+  box-shadow: 0 1px 2px alpha(black, 0.15);
+}
+
+/* Les pictogrammes I/O du thème par défaut sont masqués. */
+switch image {
+  -gtk-icon-size: 1px;
+  opacity: 0;
+}
+
+.filters .dim {
+  font-size: 13px;
+}
 
 dropdown.sort > button {
   background: none;
   border: none;
   box-shadow: none;
-  padding: 4px 6px;
+  padding: 2px 4px;
+  font-size: 13px;
   font-weight: 500;
   color: @kd_text;
+}
+
+dropdown.sort > button image {
+  -gtk-icon-size: 14px;
 }
 
 /* ---------- Liste (maquette 01) ---------- */
@@ -205,27 +256,43 @@ dropdown.sort > button {
 .list-header {
   border-bottom: 1px solid @kd_border;
   min-height: 40px;
-  font-size: 13px;
-  color: @kd_text_dim;
+  font-size: 12px;
+  font-weight: 500;
+  color: @kd_text_muted;
 }
 
 .col-check {
   padding-left: 12px;
 }
 
+.col-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: @kd_text_muted;
+}
+
 .col-head {
   padding: 0;
   min-height: 0;
-  font-weight: 400;
-  color: @kd_text_dim;
+  font-size: 12px;
+  font-weight: 500;
+  color: @kd_text_muted;
   background: none;
+  box-shadow: none;
 }
 
-.col-head:hover { color: @kd_text; }
+.col-head:hover,
+.col-head.sorted {
+  color: @kd_text;
+}
+
+.col-head image {
+  -gtk-icon-size: 12px;
+}
 
 listview.apps {
   background: none;
-  padding-bottom: 88px; /* place réservée à la barre de sélection (F2.3) */
+  padding-bottom: 112px; /* place réservée à la barre de sélection (F2.3) */
 }
 
 listview.apps > row {
@@ -235,16 +302,22 @@ listview.apps > row {
 }
 
 listview.apps > row:hover {
-  background: @kd_bg_soft;
+  background: @kd_chrome;
 }
 
+/* Focus clavier (F8.4) : discret, sans le cadre épais du thème par défaut. */
 listview.apps > row:focus-visible {
-  outline: 2px solid @kd_text_dim;
-  outline-offset: -2px;
+  outline: none;
+  background: @kd_hover;
 }
 
 .app-row {
-  min-height: 56px;
+  min-height: 52px;
+}
+
+/* Logiciel coché : fond gris clair (maquette 01). */
+.app-row.checked {
+  background: @kd_chrome;
 }
 
 .app-icon {
@@ -253,13 +326,13 @@ listview.apps > row:focus-visible {
   margin-right: 12px;
   border-radius: 8px;
   border: 1px solid @kd_border;
-  background: @kd_bg_soft;
+  background: @kd_chrome;
 }
 
 .app-icon .initial {
   font-size: 13px;
   font-weight: 500;
-  color: @kd_text_dim;
+  color: @kd_text_muted;
 }
 
 .app-name {
@@ -268,79 +341,96 @@ listview.apps > row:focus-visible {
 
 .app-publisher {
   font-size: 12px;
-  color: @kd_text_dim;
+  color: @kd_text_muted;
 }
 
 .cell { color: @kd_text; }
+.cell.muted { color: @kd_text_muted; }
 
 .size {
-  font-weight: 500;
+  color: @kd_text;
+  font-feature-settings: "tnum";
 }
 
 .size.estimated {
-  font-weight: 400;
-  color: @kd_text_dim;
+  color: @kd_text_muted;
 }
 
 .estimate {
-  font-size: 11px;
-  color: @kd_text_faint;
+  font-size: 12px;
+  color: @kd_text_subtle;
 }
 
 checkbutton check {
-  min-width: 16px;
-  min-height: 16px;
+  min-width: 14px;
+  min-height: 14px;
   border-radius: 4px;
-  border: 1px solid @kd_border_strong;
-  background: @kd_bg;
-  box-shadow: none;
+  border: 1px solid @kd_box_border;
+  background: @kd_surface;
+  box-shadow: 0 1px 2px alpha(black, 0.05);
+  -gtk-icon-size: 12px;
 }
 
 checkbutton check:checked,
 checkbutton check:indeterminate {
-  background: @kd_text;
-  border-color: @kd_text;
-  color: @kd_on_primary;
+  background: @kd_accent;
+  border-color: @kd_accent;
+  color: @kd_on_accent;
 }
 
 /* ---------- Barre de sélection flottante (F2.3) ---------- */
 
 .selection-bar {
-  background: @kd_bg;
+  background: @kd_surface;
   border: 1px solid @kd_border;
   border-radius: 12px;
   padding: 8px 8px 8px 20px;
   margin-bottom: 24px;
-  box-shadow: 0 8px 24px alpha(black, 0.12);
+  box-shadow: 0 10px 30px alpha(black, 0.12), 0 2px 6px alpha(black, 0.06);
 }
 
 .selection-bar separator {
-  margin: 6px 0;
+  min-height: 24px;
+  margin: 0;
+  background: @kd_border;
 }
 
 .selection-bar button.flat {
-  color: @kd_text_dim;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-weight: 500;
+  color: @kd_text_muted;
 }
 
 button.primary {
-  background: @kd_primary;
-  color: @kd_on_primary;
+  min-height: 36px;
+  padding: 0 16px;
   border-radius: 8px;
-  padding: 8px 16px;
+  border: 1px solid @kd_accent;
+  background: @kd_accent;
+  color: @kd_on_accent;
   font-weight: 500;
   box-shadow: none;
 }
 
+button.primary image {
+  -gtk-icon-size: 16px;
+}
+
+/* Bouton prévu mais pas encore actif (tranche 1) : même aspect, un peu atténué. */
 button.primary:disabled {
-  background: alpha(@kd_primary, 0.85);
-  color: alpha(@kd_on_primary, 0.85);
+  opacity: 0.85;
+  background: @kd_accent;
+  color: @kd_on_accent;
 }
 
 /* ---------- Version (F8.2) ---------- */
 
 .version {
+  min-height: 24px;
   font-size: 12px;
-  color: @kd_text_faint;
-  padding: 4px 16px 6px;
+  color: @kd_text_subtle;
+  padding: 0 12px;
   border-top: 1px solid @kd_border;
 }

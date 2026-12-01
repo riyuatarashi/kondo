@@ -14,6 +14,7 @@
         <child type="start">
           <object class="GtkLabel">
             <property name="label">Kondo</property>
+            <property name="xalign">0</property>
             <style><class name="app-title"/></style>
           </object>
         </child>
@@ -47,8 +48,8 @@
         <child type="end">
           <object class="GtkButton">
             <property name="icon-name">kondo-settings-symbolic</property>
-            <property name="sensitive">false</property>
-            <property name="tooltip-text" translatable="yes">Bientôt disponible</property>
+            <property name="action-name">win.preferences</property>
+            <property name="tooltip-text" translatable="yes">Paramètres (bientôt disponibles)</property>
             <style><class name="flat"/><class name="header-button"/></style>
           </object>
         </child>

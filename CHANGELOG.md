@@ -15,3 +15,5 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 - Sélection conservée entre les recherches, avec une barre qui indique l'espace à libérer.
 - Composants système masqués par défaut, affichables après confirmation.
 - Taille de la fenêtre mémorisée ; colonnes secondaires masquées sous 1280 px de large.
+- Boutons de fenêtre natifs sur macOS.
+- Raccourci Cmd , (Ctrl , sous Windows) et roue dentée reliés aux paramètres, inactifs tant que l'écran des paramètres n'existe pas.
