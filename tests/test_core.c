@@ -491,9 +491,9 @@ static MunitResult test_plan_roundtrip(const MunitParameter params[], void *data
     (void)data;
     kd_op ops[] = {
         {KD_OP_RUN_UNINSTALLER, 3, (char *)"HKLM64\\{ABC}", (char *)"\"C:\\X\\unins000.exe\" /S",
-         (char *)"Éditeur\tSAS", -1, 0, true, KD_TRUST_SIGNED},
+         (char *)"Éditeur\tSAS", -1, 0, true, KD_TRUST_SIGNED, 30},
         {KD_OP_DELETE_PATH, 3, (char *)"mac:com.x:/Applications/X.app", (char *)"/u/a\\b\nc", NULL, 42, 7, false,
-         KD_TRUST_NONE},
+         KD_TRUST_NONE, 0},
     };
     kd_plan plan = {ops, 2};
     char *text = kd_plan_serialize(&plan);
@@ -505,6 +505,7 @@ static MunitResult test_plan_roundtrip(const MunitParameter params[], void *data
     munit_assert_size(back->ops[0].app, ==, 3);
     munit_assert_true(back->ops[0].needs_admin);
     munit_assert_int(back->ops[0].trust, ==, KD_TRUST_SIGNED);
+    munit_assert_int(back->ops[0].timeout_min, ==, 30);
     munit_assert_string_equal(back->ops[0].target, "\"C:\\X\\unins000.exe\" /S");
     munit_assert_string_equal(back->ops[0].detail, "Éditeur\tSAS");
     munit_assert_string_equal(back->ops[1].target, "/u/a\\b\nc");
@@ -517,9 +518,10 @@ static MunitResult test_plan_roundtrip(const MunitParameter params[], void *data
     free(text);
 
     /* Un plan mal formé est refusé (le processus administrateur s'y fie). */
-    munit_assert_int(kd_plan_parse("99\t0\t1\t0\t0\t0\t/x\t\tid\n", &back), ==, KD_ERR_INVALID);
-    munit_assert_int(kd_plan_parse("2\t0\t1\t0\t0\t0\t/x\t\t\n", &back), ==, KD_ERR_INVALID); /* sans logiciel */
+    munit_assert_int(kd_plan_parse("99\t0\t1\t0\t0\t0\t0\t/x\t\tid\n", &back), ==, KD_ERR_INVALID);
+    munit_assert_int(kd_plan_parse("2\t0\t1\t0\t0\t0\t0\t/x\t\t\n", &back), ==, KD_ERR_INVALID); /* sans logiciel */
     munit_assert_int(kd_plan_parse("2\t0\t1\n", &back), ==, KD_ERR_INVALID);
+    munit_assert_int(kd_plan_parse("1\t0\t1\t1\t0\t0\t-5\t/x\t\tid\n", &back), ==, KD_ERR_INVALID); /* délai */
     return MUNIT_OK;
 }
 
@@ -574,7 +576,7 @@ static MunitResult test_delete_never_follows(const MunitParameter params[], void
         return MUNIT_SKIP;
     }
 
-    kd_op op = {KD_OP_DELETE_PATH, 0, (char *)"test", victim, NULL, -1, 1, false, KD_TRUST_NONE};
+    kd_op op = {KD_OP_DELETE_PATH, 0, (char *)"test", victim, NULL, -1, 1, false, KD_TRUST_NONE, 0};
     munit_assert_int(kd_op_execute(&op, NULL, NULL, NULL, NULL), ==, KD_OK);
     munit_assert_false(kd_sys_path_exists(victim));
     /* La cible du lien est intacte. */
@@ -600,13 +602,13 @@ static MunitResult test_delete_refuses_redirected_parent(const MunitParameter pa
         return MUNIT_SKIP;
     }
     snprintf(path, sizeof path, "%s" SEP "victime.txt", link);
-    kd_op op = {KD_OP_DELETE_PATH, 0, (char *)"test", path, NULL, -1, 1, false, KD_TRUST_NONE};
+    kd_op op = {KD_OP_DELETE_PATH, 0, (char *)"test", path, NULL, -1, 1, false, KD_TRUST_NONE, 0};
     munit_assert_int(kd_op_execute(&op, NULL, NULL, NULL, NULL), ==, KD_ERR_REFUSED);
     snprintf(path, sizeof path, "%s" SEP "victime.txt", real_dir);
     munit_assert_true(kd_sys_path_exists(path));
 
     /* Chemin relatif : refusé. */
-    kd_op rel = {KD_OP_DELETE_PATH, 0, (char *)"test", (char *)"relatif" SEP "x", NULL, -1, 1, false, KD_TRUST_NONE};
+    kd_op rel = {KD_OP_DELETE_PATH, 0, (char *)"test", (char *)"relatif" SEP "x", NULL, -1, 1, false, KD_TRUST_NONE, 0};
     munit_assert_true(kd_sys_path_exists("relatif") == false);
     munit_assert_int(kd_sys_delete_path(rel.target, &rel, NULL, NULL, NULL), ==, KD_ERR_REFUSED);
     return MUNIT_OK;
@@ -624,12 +626,56 @@ static MunitResult test_db_journal(const MunitParameter params[], void *data)
     int64_t batch = 0, step = 0;
     munit_assert_int(kd_db_batch_begin(db, &batch), ==, KD_OK);
     munit_assert_int64(batch, >, 0);
-    kd_op op = {KD_OP_DELETE_PATH, 0, (char *)"id", (char *)"/u/x", NULL, 5, 1, false, KD_TRUST_NONE};
+    kd_op op = {KD_OP_DELETE_PATH, 0, (char *)"id", (char *)"/u/x", NULL, 5, 1, false, KD_TRUST_NONE, 0};
     munit_assert_int(kd_db_step_begin(db, batch, 1, &op, &step), ==, KD_OK);
     munit_assert_int(kd_db_step_end(db, step, "done", NULL), ==, KD_OK);
     munit_assert_int(kd_db_log(db, batch, "Outil", "deleted", "/u/x", 5, "ok"), ==, KD_OK);
     munit_assert_int(kd_db_batch_end(db, batch, "done", 5), ==, KD_OK);
     kd_db_close(db);
+    return MUNIT_OK;
+}
+
+/* Réglages de l'utilisateur : mode Rapide et dossiers exclus (F3.4, F3.5). */
+static MunitResult test_leftovers_filter(const MunitParameter params[], void *data)
+{
+    (void)params;
+    (void)data;
+    static const struct {
+        kd_leftover_kind kind;
+        kd_leftover_role role;
+        const char *location;
+    } src[] = {
+        {KD_LEFTOVER_DIR, KD_ROLE_DATA, "/u/Library/Application Support/Outil"},
+        {KD_LEFTOVER_DIR, KD_ROLE_CACHE, "/u/Projets/Outil/cache"},       /* dans un dossier exclu */
+        {KD_LEFTOVER_DIR, KD_ROLE_OTHER, "/u/Musique"},                   /* contient un dossier exclu */
+        {KD_LEFTOVER_LAUNCHD, KD_ROLE_STARTUP, "/u/Library/LaunchAgents/x.plist"},
+        {KD_LEFTOVER_REGISTRY, KD_ROLE_REGISTRY, "HKCU\\Software\\Outil"},
+        {KD_LEFTOVER_DIR, KD_ROLE_PREFERENCES, "C:\\Users\\u\\PROJETS2\\x"}, /* nom voisin : gardé */
+    };
+    const size_t n = sizeof src / sizeof src[0];
+    kd_leftovers l = {calloc(n, sizeof(kd_leftover)), n};
+    for (size_t i = 0; i < n; i++) {
+        l.items[i].kind = src[i].kind;
+        l.items[i].role = src[i].role;
+        l.items[i].location = strdup(src[i].location);
+    }
+    const char *dirs[] = {"/u/Projets", "/u/Musique/Albums", "C:\\Users\\u\\Projets"};
+    kd_scan_options deep = {false, dirs, 3};
+    kd_leftovers_filter(&l, &deep);
+    munit_assert_size(l.count, ==, 4);
+    munit_assert_string_equal(l.items[0].location, "/u/Library/Application Support/Outil");
+    munit_assert_string_equal(l.items[1].location, "/u/Library/LaunchAgents/x.plist");
+    munit_assert_string_equal(l.items[3].location, "C:\\Users\\u\\PROJETS2\\x");
+
+    kd_scan_options quick = {true, NULL, 0};
+    kd_leftovers_filter(&l, &quick);
+    munit_assert_size(l.count, ==, 2); /* ni LaunchAgent ni clé de registre */
+    munit_assert_int(l.items[0].role, ==, KD_ROLE_DATA);
+    munit_assert_int(l.items[1].role, ==, KD_ROLE_PREFERENCES);
+    for (size_t i = 0; i < l.count; i++) {
+        free(l.items[i].location);
+    }
+    free(l.items);
     return MUNIT_OK;
 }
 
@@ -646,6 +692,7 @@ static MunitTest tests[] = {
     {"/leftovers/words", test_leftovers_words, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},
     {"/leftovers/safety", test_leftovers_safety, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},
     {"/leftovers/personal-nested", test_leftovers_personal_nested, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},
+    {"/leftovers/filter", test_leftovers_filter, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},
     {"/leftovers/real", test_leftovers_real, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},
     {"/plan/build", test_plan_build, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},
     {"/plan/roundtrip", test_plan_roundtrip, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},

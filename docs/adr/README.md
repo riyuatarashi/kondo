@@ -36,3 +36,5 @@ Nouvel ADR : copier le format d'un ADR existant, prendre le numéro suivant, l'a
 | [ADR-028](ADR-028-sauvegardes-avant-suppression-macos.md) | Sauvegardes avant suppression sur macOS | Accepté |
 | [ADR-029](ADR-029-socle-architecture.md) | Socle de l'architecture | Accepté |
 | [ADR-030](ADR-030-execution-lot-processus-administrateur.md) | Exécution d'un lot et protocole du processus administrateur | Accepté |
+| [ADR-031](ADR-031-publication-manuelle-scripts-locaux.md) | Publication manuelle par scripts locaux | Accepté |
+| [ADR-032](ADR-032-https-api-natives.md) | Requêtes HTTPS par les API natives | Accepté |

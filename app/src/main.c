@@ -169,8 +169,11 @@ int main(int argc, char *argv[])
     /* Avant toute création de fenêtre : voir load_fonts. */
     load_fonts();
 
+    /* Mode capture : KONDO_DEMO_DB=chemin utilise une base de démonstration
+     * plutôt que les réglages de l'utilisateur. */
     kd_db *db = NULL;
-    if (kd_db_open_default(&db) != KD_OK) {
+    const char *demo_db = g_getenv("KONDO_SCREENSHOT") ? g_getenv("KONDO_DEMO_DB") : NULL;
+    if ((demo_db != NULL ? kd_db_open(demo_db, &db) : kd_db_open_default(&db)) != KD_OK) {
         g_warning("Base locale indisponible, les réglages ne seront pas mémorisés : %s", kd_last_error());
     }
 

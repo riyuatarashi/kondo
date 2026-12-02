@@ -45,6 +45,7 @@ struct _KondoItem {
     GArray *checked; /* gboolean par reste */
     char *analysis_error;
     KondoPersonalChoice personal;
+    int publisher_data;
 };
 
 G_DEFINE_FINAL_TYPE(KondoItem, kondo_item, G_TYPE_OBJECT)
@@ -269,4 +270,14 @@ KondoPersonalChoice kondo_item_get_personal_choice(KondoItem *self)
 void kondo_item_set_personal_choice(KondoItem *self, KondoPersonalChoice choice)
 {
     self->personal = choice;
+}
+
+int kondo_item_get_publisher_data(KondoItem *self)
+{
+    return self->publisher_data;
+}
+
+void kondo_item_set_publisher_data(KondoItem *self, int choice)
+{
+    self->publisher_data = choice;
 }

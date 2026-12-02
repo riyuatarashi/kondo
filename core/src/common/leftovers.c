@@ -432,6 +432,45 @@ static bool is_path_kind(kd_leftover_kind kind)
            kind == KD_LEFTOVER_LAUNCHD;
 }
 
+static bool quick_role(kd_leftover_role role)
+{
+    switch (role) {
+    case KD_ROLE_APP:
+    case KD_ROLE_DATA:
+    case KD_ROLE_CACHE:
+    case KD_ROLE_PREFERENCES:
+    case KD_ROLE_LOGS:
+    case KD_ROLE_CONTAINER:
+    case KD_ROLE_STATE:
+    case KD_ROLE_UNINSTALL:
+        return true;
+    default:
+        return false;
+    }
+}
+
+void kd_leftovers_filter(kd_leftovers *leftovers, const kd_scan_options *options)
+{
+    if (leftovers == NULL || options == NULL) {
+        return;
+    }
+    size_t kept = 0;
+    for (size_t i = 0; i < leftovers->count; i++) {
+        kd_leftover *l = &leftovers->items[i];
+        bool drop = options->quick && !quick_role(l->role);
+        for (size_t d = 0; !drop && is_path_kind(l->kind) && d < options->excluded_count; d++) {
+            const char *dir = options->excluded_dirs[d];
+            drop = path_inside(l->location, dir) || path_inside(dir, l->location);
+        }
+        if (drop) {
+            free(l->location);
+        } else {
+            leftovers->items[kept++] = *l;
+        }
+    }
+    leftovers->count = kept;
+}
+
 kd_status kd_leftovers_find(const kd_inventory *inv, size_t index, kd_leftovers **out, const volatile int *cancel)
 {
     if (inv == NULL || index >= inv->count || out == NULL) {

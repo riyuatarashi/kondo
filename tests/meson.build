@@ -24,6 +24,7 @@ core_tests = [
   'leftovers/words',
   'leftovers/safety',
   'leftovers/personal-nested',
+  'leftovers/filter',
   'leftovers/real',
   'plan/build',
   'plan/roundtrip',

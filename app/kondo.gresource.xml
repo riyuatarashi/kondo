@@ -28,5 +28,7 @@
     <file alias="icons/scalable/actions/kondo-arrow-left-symbolic.svg">data/icons/arrow-left.svg</file>
     <file alias="icons/scalable/actions/kondo-chevron-right-symbolic.svg">data/icons/chevron-right.svg</file>
     <file alias="icons/scalable/actions/kondo-flask-conical-symbolic.svg">data/icons/flask-conical.svg</file>
+    <file alias="icons/scalable/actions/kondo-plus-symbolic.svg">data/icons/plus.svg</file>
+    <file alias="icons/scalable/actions/kondo-folder-symbolic.svg">data/icons/folder.svg</file>
   </gresource>
 </gresources>

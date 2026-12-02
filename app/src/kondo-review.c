@@ -6,6 +6,7 @@
 #include <glib/gi18n.h>
 
 #include "format.h"
+#include "prefs.h"
 
 enum {
     SAFE_DETAIL_MAX = 200, /* éléments sûrs affichés dans « Voir le détail » */
@@ -153,7 +154,15 @@ static gboolean keep_personal(KondoReview *self, KondoItem *item)
     if (self->global_mode == 2) {
         return FALSE;
     }
-    return kondo_item_get_personal_choice(item) != KONDO_PERSONAL_DELETE;
+    switch (kondo_item_get_personal_choice(item)) {
+    case KONDO_PERSONAL_KEEP:
+        return TRUE;
+    case KONDO_PERSONAL_DELETE:
+        return FALSE;
+    default:
+        /* Réglage de l'éditeur ; « Demander » garde tant que rien n'est choisi. */
+        return kondo_item_get_publisher_data(item) != KONDO_DATA_DELETE;
+    }
 }
 
 /* Applique le choix sur les données personnelles aux cases du logiciel. */
@@ -411,15 +420,27 @@ static GtkWidget *card_head(Card *card)
         GtkWidget *key = gtk_label_new(_("Données perso."));
         gtk_widget_add_css_class(key, "rv-select-key");
         gtk_box_append(GTK_BOX(select), key);
-        const char *choices[] = {_("Par défaut"), _("Garder"), _("Supprimer"), NULL};
+        /* « Par défaut » suit le réglage de l'éditeur dans les paramètres ;
+         * « Demander » s'affiche « À choisir » (F4.2). */
+        int publisher = kondo_item_get_publisher_data(item);
+        gboolean ask = publisher == KONDO_DATA_ASK;
+        const char *choices[] = {ask ? _("À choisir") : _("Par défaut"), _("Garder"), _("Supprimer"), NULL};
         GtkWidget *dropdown = gtk_drop_down_new_from_strings(choices);
+        if (ask && kondo_item_get_personal_choice(item) == KONDO_PERSONAL_DEFAULT) {
+            gtk_widget_add_css_class(select, "rv-ask");
+        }
         card->review->syncing = TRUE;
         gtk_drop_down_set_selected(GTK_DROP_DOWN(dropdown), (guint)kondo_item_get_personal_choice(item));
         card->review->syncing = FALSE;
         gtk_widget_set_sensitive(dropdown, card->review->global_mode == 0);
-        gtk_widget_set_tooltip_text(dropdown, card->review->global_mode == 0
-                                                  ? _("Par défaut : tes données sont gardées")
-                                                  : _("Réglé pour tout le lot en haut à droite"));
+        const char *tip = _("Réglé pour tout le lot en haut à droite");
+        if (card->review->global_mode == 0) {
+            tip = ask ? _("Tu as demandé à choisir pour cet éditeur : tes données restent gardées tant que tu "
+                          "ne choisis pas")
+                      : publisher == KONDO_DATA_DELETE ? _("Par défaut pour cet éditeur : tes données sont supprimées")
+                                                       : _("Par défaut : tes données sont gardées");
+        }
+        gtk_widget_set_tooltip_text(dropdown, tip);
         g_signal_connect(dropdown, "notify::selected", G_CALLBACK(on_personal_choice), card);
         gtk_box_append(GTK_BOX(select), dropdown);
         gtk_box_append(GTK_BOX(head), select);

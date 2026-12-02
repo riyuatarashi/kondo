@@ -8,6 +8,7 @@
 #include <glib/gi18n.h>
 
 #include "format.h"
+#include "prefs.h"
 
 typedef enum {
     APP_WAITING,
@@ -1327,6 +1328,7 @@ static void show_progress(KondoRun *self)
 
     /* Volet ouvert la première fois, puis dans le dernier état choisi (F4.7). */
     gboolean open = TRUE;
+    int end = KD_END_NOTHING;
     kd_db *db = NULL;
     char *value = NULL;
     if (kd_db_open_default(&db) == KD_OK) {
@@ -1334,8 +1336,15 @@ static void show_progress(KondoRun *self)
             open = g_strcmp0(value, "0") != 0;
             free(value);
         }
+        /* Action de fin de lot : celle des paramètres, modifiable pendant le lot (F4.10). */
+        end = kondo_pref_int(db, KONDO_PREF_END_ACTION, KD_END_NOTHING);
         kd_db_close(db);
     }
+    if (end < KD_END_NOTHING || end > KD_END_SHUTDOWN) {
+        end = KD_END_NOTHING;
+    }
+    gtk_drop_down_set_selected(GTK_DROP_DOWN(self->end_dropdown), (guint)end);
+    g_atomic_int_set(&self->end_action, end);
     gtk_revealer_set_reveal_child(GTK_REVEALER(self->live_revealer), open);
     gtk_image_set_from_icon_name(GTK_IMAGE(self->live_chevron),
                                  open ? "kondo-chevron-down-symbolic" : "kondo-chevron-right-symbolic");

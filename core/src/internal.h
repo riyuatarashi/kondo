@@ -109,7 +109,9 @@ kd_status kd_sys_remove_dock(const char *app_path);
 kd_status kd_sys_forget_receipt(const char *receipt);
 /* Lance le désinstalleur et attend la fin de tous ses processus (F4.1). Avec
  * `elevate` dans un processus sans droits : demande de droits séparée (F5.4). */
-kd_status kd_sys_run_uninstaller(const kd_app *app, const char *command, bool elevate, const volatile int *cancel);
+/* `timeout_min` : délai maximal en minutes (10 si 0). */
+kd_status kd_sys_run_uninstaller(const kd_app *app, const char *command, bool elevate, int timeout_min,
+                                  const volatile int *cancel);
 /* Demande polie de fermeture (F4.6) ; KD_ERR_BUSY si l'app reste ouverte. */
 kd_status kd_sys_quit_app(const char *location, const char *bundle_id);
 kd_status kd_sys_force_quit(const char *location);

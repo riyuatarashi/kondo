@@ -592,6 +592,11 @@ button.primary:disabled {
   font-size: 13px;
 }
 
+.rv-select.rv-ask {
+  border-color: #d97706;
+  box-shadow: 0 0 0 1px #d97706;
+}
+
 .rv-select-key {
   color: @kd_text_muted;
 }
@@ -1178,4 +1183,173 @@ progressbar > trough > progress {
 
 .tk-strong {
   font-weight: 500;
+}
+
+/* ---------- Paramètres (maquette 08) ---------- */
+
+.st-title {
+  font-size: 20px;
+  font-weight: 500;
+}
+
+.st-page {
+  padding: 40px 32px 64px;
+}
+
+.st-nav > row {
+  padding: 6px 12px;
+}
+
+.st-nav > row:selected {
+  background: @kd_chrome;
+  box-shadow: none;
+}
+
+dropdown.st-select arrow {
+  color: @kd_text_subtle;
+}
+
+.st-section {
+  border-spacing: 0;
+}
+
+.st-h2 {
+  font-size: 16px;
+  font-weight: 500;
+  margin-bottom: 4px;
+}
+
+.st-intro {
+  color: @kd_text_muted;
+  margin-bottom: 8px;
+}
+
+.st-row {
+  padding: 14px 0;
+  border-top: 1px solid @kd_border;
+}
+
+.st-h2 + .st-row,
+.st-intro + .st-row {
+  margin-top: 8px;
+}
+
+.st-row.st-row-flat,
+.st-group-head {
+  padding: 0;
+  border-top: none;
+  margin-top: 0;
+}
+
+.st-label {
+  font-weight: 500;
+}
+
+.st-hint {
+  color: @kd_text_muted;
+}
+
+.st-sub {
+  color: @kd_text_muted;
+}
+
+dropdown.st-select > button,
+.st-button {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid @kd_border;
+  border-radius: 8px;
+  background: @kd_surface;
+  box-shadow: 0 1px 2px alpha(black, 0.05);
+  color: @kd_text;
+}
+
+dropdown.st-select > button {
+  min-width: 134px;
+  font-weight: 400;
+}
+
+dropdown.st-select.small > button {
+  min-width: 106px;
+}
+
+.st-button {
+  font-weight: 500;
+}
+
+menubutton.st-button {
+  padding: 0;
+}
+
+menubutton.st-button > button {
+  min-height: 34px;
+  padding: 0 12px;
+  background: none;
+  border: none;
+  box-shadow: none;
+}
+
+.st-button image,
+dropdown.st-select > button image {
+  -gtk-icon-size: 16px;
+  color: @kd_text_subtle;
+}
+
+.st-button:hover,
+dropdown.st-select > button:hover {
+  background: @kd_hover;
+}
+
+.st-risk,
+.st-group {
+  padding: 14px 0;
+  border-top: 1px solid @kd_border;
+}
+
+.st-warn {
+  padding: 12px;
+  border: 1px solid @kd_border;
+  border-left: 3px solid #dc2626;
+  border-radius: 8px;
+  background: @kd_chrome;
+}
+
+.st-warn image {
+  -gtk-icon-size: 20px;
+  color: #dc2626;
+}
+
+.st-list {
+  border: 1px solid @kd_border;
+  border-radius: 10px;
+}
+
+.st-item {
+  padding: 8px 8px 8px 14px;
+  border-top: 1px solid @kd_border;
+}
+
+.st-item:first-child {
+  border-top: none;
+}
+
+.st-item-icon {
+  -gtk-icon-size: 20px;
+  color: @kd_text_subtle;
+}
+
+.st-x {
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0;
+  color: @kd_text_subtle;
+}
+
+.st-x image {
+  -gtk-icon-size: 16px;
+}
+
+.st-pick-list > row {
+  padding: 6px 8px;
+  border-radius: 6px;
 }

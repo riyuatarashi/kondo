@@ -16,7 +16,8 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 - Composants système masqués par défaut, affichables après confirmation.
 - Taille de la fenêtre mémorisée, jamais sous 1280 × 800.
 - Boutons de fenêtre natifs sur macOS.
-- Raccourci Cmd , (Ctrl , sous Windows) et roue dentée reliés aux paramètres, inactifs tant que l'écran des paramètres n'existe pas.
+- Écran des paramètres (Cmd , ou Ctrl , et roue dentée) : tri par défaut, profondeur du scan (Approfondi ou Rapide), composants système, délai maximal d'un désinstalleur, action de fin de lot, service administrateur sur macOS, données personnelles par défaut et exceptions par éditeur (Garder, Supprimer, Demander), dossiers et logiciels exclus, durée de vie des journaux.
+- Dossiers exclus jamais proposés comme restes, logiciels exclus impossibles à mettre à la corbeille.
 - Écran de revue de la corbeille : panneau qui glisse depuis la droite, restes de chaque logiciel analysés en arrière-plan dès qu'il est coché, classés Sûr, Probable ou Incertain, avec « Retirer », « Voir le détail » et Échap pour revenir.
 - Analyse des restes sur Windows (fichiers, registre, services, tâches planifiées, raccourcis) et sur macOS (~/Library, /Library, LaunchAgents et LaunchDaemons, outils d'aide, reçus de paquets, Dock), en lecture seule.
 - Garde-fous : jamais un emplacement système, un dossier général ou un élément partagé avec un autre logiciel installé ; données personnelles toujours listées et gardées par défaut, réglables pour tout le lot ou par logiciel.

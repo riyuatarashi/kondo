@@ -35,6 +35,7 @@ else
     cc.find_library('msi'),
     cc.find_library('shell32'),
     cc.find_library('powrprof'),
+    cc.find_library('ntdll'),
   ]
 endif
 

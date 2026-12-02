@@ -144,6 +144,19 @@ typedef struct {
 kd_status kd_leftovers_find(const kd_inventory *inv, size_t index, kd_leftovers **out, const volatile int *cancel);
 void kd_leftovers_free(kd_leftovers *leftovers);
 
+/* Réglages de l'utilisateur appliqués aux restes trouvés (F3.4, F3.5). */
+typedef struct {
+    bool quick;                      /* Rapide : dossiers de l'app, données, caches et préférences seulement */
+    const char *const *excluded_dirs; /* dossiers jamais proposés */
+    size_t excluded_count;
+} kd_scan_options;
+
+/* Retire des restes ceux que les réglages écartent : en mode Rapide, tout ce
+ * qui n'est ni l'app, ni ses données, caches, préférences ou journaux ; tout
+ * chemin situé dans un dossier exclu, ou qui en contient un. Le processus
+ * administrateur garde l'analyse complète : un plan réduit reste accepté. */
+void kd_leftovers_filter(kd_leftovers *leftovers, const kd_scan_options *options);
+
 /* ---------- Plan d'un lot (F4, F6, ADR-030) ---------- */
 
 typedef enum {
@@ -176,6 +189,7 @@ typedef struct {
     int64_t files;     /* fichiers concernés */
     bool needs_admin;
     kd_trust trust;
+    int timeout_min;   /* désinstalleur : délai maximal en minutes, 0 pour 10 (F4.1) */
 } kd_op;
 
 typedef struct {

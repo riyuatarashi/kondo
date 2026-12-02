@@ -74,4 +74,5 @@ Voir [adr/README.md](adr/README.md).
 - [Tranche 1](tranche-1.md)
 - [Tranche 2](tranche-2.md)
 - [Tranche 3](tranche-3.md)
+- [Tranche 4](tranche-4.md)
 - [Recherche faisabilité technique et concurrence](<Kondo — Recherche faisabilité technique et concurrence.md>)

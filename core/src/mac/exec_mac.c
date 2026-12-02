@@ -381,10 +381,12 @@ kd_status kd_sys_forget_receipt(const char *receipt)
     return KD_OK;
 }
 
-kd_status kd_sys_run_uninstaller(const kd_app *app, const char *command, bool elevate, const volatile int *cancel)
+kd_status kd_sys_run_uninstaller(const kd_app *app, const char *command, bool elevate, int timeout_min,
+                                  const volatile int *cancel)
 {
     (void)app;
     (void)elevate;
+    (void)timeout_min;
     (void)cancel;
     return kd_fail(KD_ERR_INVALID, "désinstalleur d'éditeur non pris en charge sur macOS : %s", command);
 }

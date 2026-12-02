@@ -16,6 +16,7 @@
 #include <shellapi.h>
 #include <tlhelp32.h>
 #include <powrprof.h>
+#include <winternl.h>
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -1130,6 +1131,37 @@ static long run_command(const wchar_t *cmdline, const char *out_file)
 
 /* ---------- Suppression sans suivre les liens (F5.5) ---------- */
 
+/* La suppression se fait uniquement par descripteurs : le parent est ouvert
+ * une fois et son chemin réel vérifié sur ce descripteur ; chaque élément est
+ * ensuite ouvert relativement à son parent déjà ouvert (NtCreateFile), sans
+ * suivre les points de reparse, et supprimé par son propre descripteur. Un
+ * dossier remplacé entre-temps par une jonction n'est donc jamais traversé :
+ * c'est la jonction elle-même qui est supprimée. */
+
+#ifndef FILE_OPEN
+#define FILE_OPEN 0x00000001
+#endif
+#ifndef FILE_OPEN_REPARSE_POINT
+#define FILE_OPEN_REPARSE_POINT 0x00200000
+#endif
+#ifndef FILE_OPEN_FOR_BACKUP_INTENT
+#define FILE_OPEN_FOR_BACKUP_INTENT 0x00004000
+#endif
+#ifndef FILE_SYNCHRONOUS_IO_NONALERT
+#define FILE_SYNCHRONOUS_IO_NONALERT 0x00000020
+#endif
+#ifndef OBJ_CASE_INSENSITIVE
+#define OBJ_CASE_INSENSITIVE 0x00000040
+#endif
+
+typedef struct {
+    DWORD Flags;
+} kd_disposition_ex;
+#define KD_FILE_DISPOSITION_INFO_EX ((FILE_INFO_BY_HANDLE_CLASS)21)
+#define KD_DISPOSITION_DELETE 0x1
+#define KD_DISPOSITION_POSIX 0x2
+#define KD_DISPOSITION_IGNORE_READONLY 0x10
+
 typedef struct {
     const kd_op *op;
     kd_report_fn report;
@@ -1146,72 +1178,134 @@ static void flush(delete_ctx *ctx, bool force)
     }
 }
 
-/* Supprime l'élément `w` (chemin long \\?\...) dont on connaît les attributs. */
-static kd_status delete_tree(const wchar_t *w, DWORD attrs, int64_t size, delete_ctx *ctx)
+/* Ouvre `name` (n caractères) dans le dossier `parent`, sans suivre un point de reparse. */
+static HANDLE open_relative(HANDLE parent, const wchar_t *name, size_t n, ACCESS_MASK access)
+{
+    UNICODE_STRING us;
+    us.Buffer = (PWSTR)name;
+    us.Length = (USHORT)(n * sizeof(wchar_t));
+    us.MaximumLength = us.Length;
+    OBJECT_ATTRIBUTES oa;
+    InitializeObjectAttributes(&oa, &us, OBJ_CASE_INSENSITIVE, parent, NULL);
+    IO_STATUS_BLOCK iosb;
+    HANDLE h = NULL;
+    NTSTATUS status = NtCreateFile(&h, access | SYNCHRONIZE, &oa, &iosb, NULL, 0,
+                                   FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, FILE_OPEN,
+                                   FILE_OPEN_REPARSE_POINT | FILE_OPEN_FOR_BACKUP_INTENT | FILE_SYNCHRONOUS_IO_NONALERT,
+                                   NULL, 0);
+    return status >= 0 ? h : NULL;
+}
+
+/* Supprime l'élément ouvert par `h` (le lien lui-même s'il en est un). */
+static bool delete_by_handle(HANDLE h, DWORD attrs)
+{
+    kd_disposition_ex ex = {KD_DISPOSITION_DELETE | KD_DISPOSITION_POSIX | KD_DISPOSITION_IGNORE_READONLY};
+    if (SetFileInformationByHandle(h, KD_FILE_DISPOSITION_INFO_EX, &ex, sizeof ex)) {
+        return true;
+    }
+    /* Systèmes de fichiers sans sémantique POSIX (FAT…) : suppression classique. */
+    if (attrs & FILE_ATTRIBUTE_READONLY) {
+        FILE_BASIC_INFO basic = {0};
+        if (GetFileInformationByHandleEx(h, FileBasicInfo, &basic, sizeof basic)) {
+            basic.FileAttributes = (attrs & ~FILE_ATTRIBUTE_READONLY) ? (attrs & ~FILE_ATTRIBUTE_READONLY)
+                                                                       : FILE_ATTRIBUTE_NORMAL;
+            SetFileInformationByHandle(h, FileBasicInfo, &basic, sizeof basic);
+        }
+    }
+    FILE_DISPOSITION_INFO disp = {TRUE};
+    return SetFileInformationByHandle(h, FileDispositionInfo, &disp, sizeof disp) != 0;
+}
+
+static kd_status delete_at(HANDLE parent, const wchar_t *name, size_t n, delete_ctx *ctx, int depth);
+
+/* Vide le dossier ouvert `dir`, entrée par entrée, relativement à lui-même. */
+static kd_status empty_dir(HANDLE dir, delete_ctx *ctx, int depth)
+{
+    BYTE *buf = malloc(64 * 1024);
+    if (buf == NULL) {
+        return kd_fail(KD_ERR_NOMEM, "mémoire insuffisante");
+    }
+    kd_status st = KD_OK;
+    FILE_INFO_BY_HANDLE_CLASS cls = FileIdBothDirectoryRestartInfo;
+    while (st == KD_OK) {
+        if (!GetFileInformationByHandleEx(dir, cls, buf, 64 * 1024)) {
+            if (GetLastError() != ERROR_NO_MORE_FILES) {
+                st = kd_fail(KD_ERR_IO, "lecture d'un dossier impossible (erreur %lu)", GetLastError());
+            }
+            break;
+        }
+        cls = FileIdBothDirectoryInfo;
+        FILE_ID_BOTH_DIR_INFO *e = (FILE_ID_BOTH_DIR_INFO *)buf;
+        for (;;) {
+            size_t len = e->FileNameLength / sizeof(wchar_t);
+            bool dot = (len == 1 && e->FileName[0] == L'.') ||
+                       (len == 2 && e->FileName[0] == L'.' && e->FileName[1] == L'.');
+            if (!dot) {
+                st = delete_at(dir, e->FileName, len, ctx, depth + 1);
+                if (st != KD_OK) {
+                    break;
+                }
+            }
+            if (e->NextEntryOffset == 0) {
+                break;
+            }
+            e = (FILE_ID_BOTH_DIR_INFO *)((BYTE *)e + e->NextEntryOffset);
+        }
+    }
+    free(buf);
+    return st;
+}
+
+static kd_status delete_at(HANDLE parent, const wchar_t *name, size_t n, delete_ctx *ctx, int depth)
 {
     if (ctx->cancel != NULL && *ctx->cancel) {
         return kd_fail(KD_ERR_CANCELLED, "lot arrêté");
     }
-    if (attrs & FILE_ATTRIBUTE_READONLY) {
-        SetFileAttributesW(w, attrs & ~FILE_ATTRIBUTE_READONLY);
+    if (depth > 256) {
+        return kd_fail(KD_ERR_REFUSED, "arborescence trop profonde");
     }
-    if (attrs & FILE_ATTRIBUTE_REPARSE_POINT) {
-        /* Lien ou jonction : supprimé lui-même, jamais sa cible. */
-        BOOL ok = (attrs & FILE_ATTRIBUTE_DIRECTORY) ? RemoveDirectoryW(w) : DeleteFileW(w);
-        return ok ? KD_OK : kd_fail(KD_ERR_IO, "suppression d'un lien impossible (erreur %lu)", GetLastError());
+    HANDLE h = open_relative(parent, name, n,
+                             DELETE | FILE_READ_ATTRIBUTES | FILE_WRITE_ATTRIBUTES | FILE_LIST_DIRECTORY);
+    if (h == NULL) {
+        /* Fichier en cours d'utilisation par exemple : sans droit de lecture du contenu. */
+        h = open_relative(parent, name, n, DELETE | FILE_READ_ATTRIBUTES | FILE_WRITE_ATTRIBUTES);
     }
-    if (!(attrs & FILE_ATTRIBUTE_DIRECTORY)) {
-        if (!DeleteFileW(w)) {
-            return kd_fail(KD_ERR_IO, "suppression d'un fichier impossible (erreur %lu)", GetLastError());
-        }
-        ctx->pending += size;
-        flush(ctx, false);
-        return KD_OK;
+    if (h == NULL) {
+        return kd_fail(KD_ERR_IO, "ouverture d'un élément impossible");
     }
-    size_t n = wcslen(w);
-    wchar_t *pattern = malloc((n + 3) * sizeof *pattern);
-    if (pattern == NULL) {
-        return kd_fail(KD_ERR_NOMEM, "mémoire insuffisante");
-    }
-    swprintf(pattern, n + 3, L"%ls\\*", w);
-    WIN32_FIND_DATAW fd;
-    HANDLE h = FindFirstFileExW(pattern, FindExInfoBasic, &fd, FindExSearchNameMatch, NULL, FIND_FIRST_EX_LARGE_FETCH);
-    free(pattern);
+    FILE_ATTRIBUTE_TAG_INFO tag = {0};
+    FILE_STANDARD_INFO std = {0};
     kd_status st = KD_OK;
-    if (h != INVALID_HANDLE_VALUE) {
-        do {
-            if (wcscmp(fd.cFileName, L".") == 0 || wcscmp(fd.cFileName, L"..") == 0) {
-                continue;
-            }
-            size_t len = n + wcslen(fd.cFileName) + 2;
-            wchar_t *child = malloc(len * sizeof *child);
-            if (child == NULL) {
-                st = kd_fail(KD_ERR_NOMEM, "mémoire insuffisante");
-                break;
-            }
-            swprintf(child, len, L"%ls\\%ls", w, fd.cFileName);
-            st = delete_tree(child, fd.dwFileAttributes, ((int64_t)fd.nFileSizeHigh << 32) | fd.nFileSizeLow, ctx);
-            free(child);
-        } while (st == KD_OK && FindNextFileW(h, &fd));
-        FindClose(h);
+    if (!GetFileInformationByHandleEx(h, FileAttributeTagInfo, &tag, sizeof tag)) {
+        st = kd_fail(KD_ERR_IO, "lecture des attributs impossible");
+    } else if (tag.FileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) {
+        /* Lien ou jonction : supprimé lui-même, jamais sa cible. */
+        if (!delete_by_handle(h, tag.FileAttributes)) {
+            st = kd_fail(KD_ERR_IO, "suppression d'un lien impossible (erreur %lu)", GetLastError());
+        }
+    } else if (tag.FileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
+        st = empty_dir(h, ctx, depth);
+        if (st == KD_OK && !delete_by_handle(h, tag.FileAttributes)) {
+            st = kd_fail(KD_ERR_IO, "suppression d'un dossier impossible (erreur %lu)", GetLastError());
+        }
+    } else {
+        GetFileInformationByHandleEx(h, FileStandardInfo, &std, sizeof std);
+        if (!delete_by_handle(h, tag.FileAttributes)) {
+            st = kd_fail(KD_ERR_IO, "suppression d'un fichier impossible (erreur %lu)", GetLastError());
+        } else {
+            ctx->pending += std.AllocationSize.QuadPart;
+            flush(ctx, false);
+        }
     }
-    if (st == KD_OK && !RemoveDirectoryW(w)) {
-        st = kd_fail(KD_ERR_IO, "suppression d'un dossier impossible (erreur %lu)", GetLastError());
-    }
+    CloseHandle(h);
     return st;
 }
 
 /* Chemin réel d'un dossier ouvert, sans préfixe \\?\ (UTF-8, à libérer). */
-static char *real_dir_path(const wchar_t *dir)
+static char *real_path_of(HANDLE h)
 {
-    HANDLE h = CreateFileW(dir, FILE_LIST_DIRECTORY, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
-                           OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
-    if (h == INVALID_HANDLE_VALUE) {
-        return NULL;
-    }
     wchar_t buf[MAX_PATH * 8];
     DWORD n = GetFinalPathNameByHandleW(h, buf, (DWORD)(sizeof buf / sizeof buf[0]), VOLUME_NAME_DOS);
-    CloseHandle(h);
     if (n == 0 || n >= sizeof buf / sizeof buf[0]) {
         return NULL;
     }
@@ -1232,7 +1326,6 @@ kd_status kd_sys_delete_path(const char *path, const kd_op *op, kd_report_fn rep
                           (path[0] == '\\' && path[1] == '\\'))) {
         return kd_fail(KD_ERR_REFUSED, "chemin non absolu refusé : %s", path ? path : "(nul)");
     }
-    /* Parent attendu, tel que résolu sans tenir compte des liens. */
     char *parent = kd_strdup(path);
     if (parent == NULL) {
         return kd_fail(KD_ERR_NOMEM, "mémoire insuffisante");
@@ -1246,42 +1339,45 @@ kd_status kd_sys_delete_path(const char *path, const kd_op *op, kd_report_fn rep
     if (sep2 > sep) {
         sep = sep2;
     }
-    if (sep == NULL || sep[1] == '\0' || sep - parent < 2) {
+    if (sep == NULL || sep[1] == '\0' || sep - parent < 2 || strcmp(sep + 1, ".") == 0 || strcmp(sep + 1, "..") == 0) {
         free(parent);
         return kd_fail(KD_ERR_REFUSED, "chemin refusé : %s", path);
     }
     *sep = '\0';
-    wchar_t *wparent = long_path(parent);
+    wchar_t *wname = utf8_to_utf16(sep + 1);
+
+    /* Parent attendu, résolu sans tenir compte des liens. */
     wchar_t wfull[MAX_PATH * 8];
     wchar_t *wp = utf8_to_utf16(parent);
     DWORD fn = wp ? GetFullPathNameW(wp, (DWORD)(sizeof wfull / sizeof wfull[0]), wfull, NULL) : 0;
     free(wp);
     char *expected = fn ? utf16_to_utf8(wfull) : NULL;
-    char *real = wparent ? real_dir_path(wparent) : NULL;
+    wchar_t *wparent = long_path(parent);
+    free(parent);
+    HANDLE hp = wparent ? CreateFileW(wparent, FILE_LIST_DIRECTORY | FILE_READ_ATTRIBUTES,
+                                      FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING,
+                                      FILE_FLAG_BACKUP_SEMANTICS, NULL)
+                        : INVALID_HANDLE_VALUE;
     free(wparent);
+    char *real = hp != INVALID_HANDLE_VALUE ? real_path_of(hp) : NULL;
     bool same = expected != NULL && real != NULL && _stricmp(expected, real) == 0;
     free(expected);
     free(real);
-    free(parent);
-    if (!same) {
-        /* Un élément du chemin a été remplacé par un lien ou une jonction. */
-        return kd_fail(KD_ERR_REFUSED, "chemin réel différent du chemin prévu : %s", path);
-    }
-
-    wchar_t *w = long_path(path);
-    if (w == NULL) {
-        return kd_fail(KD_ERR_NOMEM, "mémoire insuffisante");
-    }
-    WIN32_FILE_ATTRIBUTE_DATA data;
     kd_status st;
-    if (!GetFileAttributesExW(w, GetFileExInfoStandard, &data)) {
-        st = KD_OK; /* déjà absent */
+    if (hp == INVALID_HANDLE_VALUE || wname == NULL) {
+        st = kd_sys_path_exists(path) ? kd_fail(KD_ERR_IO, "ouverture de %s impossible", path) : KD_OK;
+    } else if (!same) {
+        /* Un élément du chemin a été remplacé par un lien ou une jonction. */
+        st = kd_fail(KD_ERR_REFUSED, "chemin réel différent du chemin prévu : %s", path);
     } else {
         delete_ctx ctx = {op, report, user, cancel, 0};
-        st = delete_tree(w, data.dwFileAttributes, ((int64_t)data.nFileSizeHigh << 32) | data.nFileSizeLow, &ctx);
+        st = delete_at(hp, wname, wcslen(wname), &ctx, 0);
         flush(&ctx, true);
     }
-    free(w);
+    if (hp != INVALID_HANDLE_VALUE) {
+        CloseHandle(hp);
+    }
+    free(wname);
     return st;
 }
 
@@ -1452,7 +1548,8 @@ static bool process_is_elevated(void)
     return elevated;
 }
 
-kd_status kd_sys_run_uninstaller(const kd_app *app, const char *command, bool elevate, const volatile int *cancel)
+kd_status kd_sys_run_uninstaller(const kd_app *app, const char *command, bool elevate, int timeout_min,
+                                  const volatile int *cancel)
 {
     (void)cancel; /* un désinstalleur lancé n'est jamais interrompu */
     /* MSI : Windows Installer avec le code produit, plutôt que la commande déclarée. */
@@ -1527,8 +1624,9 @@ kd_status kd_sys_run_uninstaller(const kd_app *app, const char *command, bool el
         AssignProcessToJobObject(job, process); /* sans effet s'il y est déjà */
     }
 
-    /* Attente : le processus, puis tous ceux du job ; 10 minutes au plus. */
-    const DWORD limit_ms = 10 * 60 * 1000;
+    /* Attente : le processus, puis tous ceux du job ; 10 minutes par défaut. */
+    const DWORD minutes = timeout_min > 0 ? (DWORD)timeout_min : 10;
+    const DWORD limit_ms = minutes * 60 * 1000;
     DWORD waited = 0;
     WaitForSingleObject(process, limit_ms);
     DWORD exit_code = 0;
@@ -1545,7 +1643,7 @@ kd_status kd_sys_run_uninstaller(const kd_app *app, const char *command, bool el
         waited += 500;
     }
     if (waited >= limit_ms) {
-        st = kd_fail(KD_ERR_IO, "le désinstalleur n'a pas fini au bout de 10 minutes");
+        st = kd_fail(KD_ERR_IO, "le désinstalleur n'a pas fini au bout de %lu minutes", minutes);
     } else if (exit_code != 0 && exit_code != 3010 && exit_code != 1641 && exit_code != STILL_ACTIVE) {
         st = kd_fail(KD_ERR_IO, "le désinstalleur s'est terminé avec le code %lu", exit_code);
     }

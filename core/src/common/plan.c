@@ -120,7 +120,7 @@ kd_status kd_plan_build(const kd_inventory *inv, const kd_plan_input *inputs, si
 
         if (app->location != NULL) {
             kd_op op = {KD_OP_QUIT_APP, in->app, kd_strdup(app->id), kd_strdup(app->location), kd_strdup(app->bundle_id),
-                        -1, 0, false, KD_TRUST_NONE};
+                        -1, 0, false, KD_TRUST_NONE, 0};
             st = op.target ? push(plan, &cap, &op) : kd_fail(KD_ERR_NOMEM, "mémoire insuffisante");
         }
 
@@ -129,7 +129,7 @@ kd_status kd_plan_build(const kd_inventory *inv, const kd_plan_input *inputs, si
             kd_op op = {KD_OP_RUN_UNINSTALLER, in->app, kd_strdup(app->id), kd_strdup(app->uninstaller), NULL, -1, 0,
                         /* Jamais en administrateur un désinstalleur déclaré
                          * côté utilisateur (F5.4). */
-                        app->id != NULL && strncmp(app->id, "HKCU", 4) != 0, KD_TRUST_NONE};
+                        app->id != NULL && strncmp(app->id, "HKCU", 4) != 0, KD_TRUST_NONE, 0};
             op.trust = kd_sys_uninstaller_trust(app, &signer);
             op.detail = signer;
             st = op.target ? push(plan, &cap, &op) : kd_fail(KD_ERR_NOMEM, "mémoire insuffisante");
@@ -142,7 +142,7 @@ kd_status kd_plan_build(const kd_inventory *inv, const kd_plan_input *inputs, si
                 continue;
             }
             kd_op op = {kd_op_kind_for(l), in->app, kd_strdup(app->id), kd_strdup(l->location), NULL, l->size, l->files,
-                        l->needs_admin, KD_TRUST_NONE};
+                        l->needs_admin, KD_TRUST_NONE, 0};
             if (op.kind == KD_OP_DELETE_PATH && !op.needs_admin) {
                 op.needs_admin = kd_sys_path_needs_admin(l->location);
             }
@@ -217,8 +217,8 @@ char *kd_plan_serialize(const kd_plan *plan)
     for (size_t i = 0; plan != NULL && i < plan->count; i++) {
         const kd_op *op = &plan->ops[i];
         char head[160];
-        int n = snprintf(head, sizeof head, "%d\t%zu\t%d\t%d\t%" PRId64 "\t%" PRId64 "\t", (int)op->kind, op->app,
-                         op->needs_admin ? 1 : 0, (int)op->trust, op->size, op->files);
+        int n = snprintf(head, sizeof head, "%d\t%zu\t%d\t%d\t%" PRId64 "\t%" PRId64 "\t%d\t", (int)op->kind,
+                         op->app, op->needs_admin ? 1 : 0, (int)op->trust, op->size, op->files, op->timeout_min);
         append_raw(&t, head, (size_t)n);
         append_escaped(&t, op->target);
         append_raw(&t, "\t", 1);
@@ -269,12 +269,12 @@ kd_status kd_plan_parse(const char *text, kd_plan **out)
     while (st == KD_OK && *line) {
         const char *end = strchr(line, '\n');
         size_t len = end ? (size_t)(end - line) : strlen(line);
-        /* 9 champs : 6 numériques, la cible, le détail et l'identifiant du logiciel. */
-        const char *fields[9];
-        size_t lens[9];
+        /* 10 champs : 7 numériques, la cible, le détail et l'identifiant du logiciel. */
+        const char *fields[10];
+        size_t lens[10];
         size_t nf = 0;
         const char *f = line;
-        for (size_t i = 0; i <= len && nf < 9; i++) {
+        for (size_t i = 0; i <= len && nf < 10; i++) {
             if (i == len || line[i] == '\t') {
                 fields[nf] = f;
                 lens[nf] = (size_t)(line + i - f);
@@ -283,13 +283,13 @@ kd_status kd_plan_parse(const char *text, kd_plan **out)
             }
         }
         if (len > 0) {
-            if (nf != 9) {
+            if (nf != 10) {
                 st = kd_fail(KD_ERR_INVALID, "plan illisible");
                 break;
             }
             kd_op op = {0};
-            long long v[6];
-            for (int k = 0; k < 6; k++) {
+            long long v[7];
+            for (int k = 0; k < 7; k++) {
                 char num[32];
                 size_t m = lens[k] < sizeof num - 1 ? lens[k] : sizeof num - 1;
                 memcpy(num, fields[k], m);
@@ -297,7 +297,7 @@ kd_status kd_plan_parse(const char *text, kd_plan **out)
                 v[k] = strtoll(num, NULL, 10);
             }
             if (v[0] < KD_OP_QUIT_APP || v[0] > KD_OP_FORGET_RECEIPT || v[3] < KD_TRUST_NONE ||
-                v[3] > KD_TRUST_MISMATCH || v[1] < 0) {
+                v[3] > KD_TRUST_MISMATCH || v[1] < 0 || v[6] < 0 || v[6] > 24 * 60) {
                 st = kd_fail(KD_ERR_INVALID, "opération inconnue dans le plan");
                 break;
             }
@@ -307,9 +307,10 @@ kd_status kd_plan_parse(const char *text, kd_plan **out)
             op.trust = (kd_trust)v[3];
             op.size = v[4];
             op.files = v[5];
-            op.target = unescape(fields[6], lens[6]);
-            op.detail = lens[7] ? unescape(fields[7], lens[7]) : NULL;
-            op.app_id = unescape(fields[8], lens[8]);
+            op.timeout_min = (int)v[6];
+            op.target = unescape(fields[7], lens[7]);
+            op.detail = lens[8] ? unescape(fields[8], lens[8]) : NULL;
+            op.app_id = unescape(fields[9], lens[9]);
             if (op.target == NULL || op.target[0] == '\0' || op.app_id == NULL || op.app_id[0] == '\0') {
                 free(op.target);
                 free(op.detail);

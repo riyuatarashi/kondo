@@ -194,7 +194,7 @@ kd_status kd_op_execute(const kd_op *op, const kd_app *app, kd_report_fn report,
         if (report != NULL) {
             report(op, "launched", op->target, 0, user);
         }
-        st = kd_sys_run_uninstaller(app, op->target, op->needs_admin, cancel);
+        st = kd_sys_run_uninstaller(app, op->target, op->needs_admin, op->timeout_min, cancel);
         action = "uninstalled";
         break;
     case KD_OP_DELETE_PATH:

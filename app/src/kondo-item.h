@@ -44,7 +44,7 @@ typedef enum {
 
 /* Choix pour les données personnelles du logiciel (F4.2). */
 typedef enum {
-    KONDO_PERSONAL_DEFAULT, /* réglage de l'éditeur : « Garder » pour tous */
+    KONDO_PERSONAL_DEFAULT, /* réglage de l'éditeur (paramètres, F4.2) */
     KONDO_PERSONAL_KEEP,
     KONDO_PERSONAL_DELETE,
 } KondoPersonalChoice;
@@ -68,5 +68,10 @@ gboolean kondo_item_has_personal(KondoItem *self);
 
 KondoPersonalChoice kondo_item_get_personal_choice(KondoItem *self);
 void kondo_item_set_personal_choice(KondoItem *self, KondoPersonalChoice choice);
+
+/* Réglage des paramètres pour l'éditeur du logiciel (KondoDataChoice :
+ * garder, supprimer ou demander), suivi par KONDO_PERSONAL_DEFAULT. */
+int kondo_item_get_publisher_data(KondoItem *self);
+void kondo_item_set_publisher_data(KondoItem *self, int choice);
 
 G_END_DECLS

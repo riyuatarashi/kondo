@@ -24,10 +24,12 @@ endif
 
 kondo_exe = executable('kondo',
   'src/main.c',
+  'src/prefs.c',
   'src/format.c',
   'src/kondo-item.c',
   'src/kondo-review.c',
   'src/kondo-run.c',
+  'src/kondo-settings.c',
   'src/kondo-simulation.c',
   'src/kondo-window.c',
   resources,
