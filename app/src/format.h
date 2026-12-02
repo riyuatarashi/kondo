@@ -16,3 +16,9 @@ char *kondo_format_relative(gint64 when, gint64 now);
 
 /* « 1 janv. 2026 ». */
 char *kondo_format_date(gint64 when);
+
+/* Chemin raccourci pour l'affichage : « ~/Library/… », « %AppData%\… ». */
+char *kondo_shorten_path(const char *path);
+
+/* « 1 846 », avec une espace fine insécable entre les milliers. */
+char *kondo_format_count(gint64 n);

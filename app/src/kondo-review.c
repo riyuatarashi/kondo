@@ -22,6 +22,8 @@ struct _KondoReview {
     GtkWidget *pending_label;
     GtkWidget *total_label;
     GtkWidget *uninstall_label;
+    GtkWidget *simulate_button;
+    GtkWidget *uninstall_button;
 
     GtkWidget *header_start;
     GtkWidget *title_label;
@@ -36,6 +38,8 @@ struct _KondoReview {
 
     KondoReviewRemoveFn remove;
     KondoReviewBackFn back;
+    KondoReviewBackFn simulate;
+    KondoReviewBackFn uninstall;
     gpointer data;
 };
 
@@ -61,56 +65,9 @@ static void schedule_rebuild(KondoReview *self);
 
 /* ---------- Mise en forme ---------- */
 
-/* « 1 846 » avec une espace fine insécable. */
-static char *format_count(gint64 n)
-{
-    char digits[32];
-    g_snprintf(digits, sizeof digits, "%" G_GINT64_FORMAT, n);
-    GString *s = g_string_new(NULL);
-    size_t len = strlen(digits);
-    for (size_t i = 0; i < len; i++) {
-        if (i > 0 && (len - i) % 3 == 0) {
-            g_string_append(s, " ");
-        }
-        g_string_append_c(s, digits[i]);
-    }
-    return g_string_free(s, FALSE);
-}
-
 static char *format_size_or_dash(gint64 size)
 {
     return size >= 0 ? kondo_format_size(size) : g_strdup("—");
-}
-
-/* Remplace le début d'un chemin par une forme courte (« ~ », « %AppData% »). */
-static char *abbreviate(const char *path)
-{
-#ifdef _WIN32
-    static const struct {
-        const char *var;
-        const char *label;
-    } vars[] = {
-        {"LOCALAPPDATA", "%LocalAppData%"},
-        {"APPDATA", "%AppData%"},
-        {"PROGRAMDATA", "%ProgramData%"},
-        {"USERPROFILE", "%UserProfile%"},
-    };
-    for (size_t i = 0; i < G_N_ELEMENTS(vars); i++) {
-        const char *value = g_getenv(vars[i].var);
-        size_t n = value ? strlen(value) : 0;
-        if (n > 0 && g_ascii_strncasecmp(path, value, n) == 0 && (path[n] == '\\' || path[n] == '\0')) {
-            return g_strconcat(vars[i].label, path + n, NULL);
-        }
-    }
-    return g_strdup(path);
-#else
-    const char *home = g_get_home_dir();
-    size_t n = home ? strlen(home) : 0;
-    if (n > 0 && strncmp(path, home, n) == 0 && (path[n] == '/' || path[n] == '\0')) {
-        return g_strconcat("~", path + n, NULL);
-    }
-    return g_strdup(path);
-#endif
 }
 
 static char *display_location(const kd_leftover *l)
@@ -131,7 +88,7 @@ static char *display_location(const kd_leftover *l)
         return g_strdup_printf(_("Reçu d’installation %s"), base);
     }
     default:
-        return abbreviate(l->location);
+        return kondo_shorten_path(l->location);
     }
 }
 
@@ -578,7 +535,7 @@ static void card_body(Card *card, GtkWidget *box)
         GtkWidget *chevron = chevron_button(card->safe_open);
         g_signal_connect(chevron, "clicked", G_CALLBACK(on_safe_toggle_open), card);
         gtk_box_append(GTK_BOX(row), chevron);
-        g_autofree char *count = format_count(safe_files);
+        g_autofree char *count = kondo_format_count(safe_files);
         g_autofree char *text = g_strdup_printf(
             g_dngettext(NULL, "Sûrs · %s élément supprimé automatiquement", "Sûrs · %s éléments supprimés automatiquement",
                         (gulong)safe_files),
@@ -838,6 +795,14 @@ static void update_totals(KondoReview *self)
     g_autofree char *action = g_strdup_printf(
         g_dngettext(NULL, "Désinstaller %u logiciel · %s", "Désinstaller %u logiciels · %s", n), n, size);
     gtk_label_set_label(GTK_LABEL(self->uninstall_label), action);
+
+    /* Simulation et suppression attendent la fin de toutes les analyses. */
+    gboolean ready = kondo_review_is_ready(self);
+    gtk_widget_set_sensitive(self->simulate_button, ready);
+    gtk_widget_set_sensitive(self->uninstall_button, ready);
+    const char *wait = ready ? NULL : _("Kondo termine l’analyse des restes…");
+    gtk_widget_set_tooltip_text(self->simulate_button, wait);
+    gtk_widget_set_tooltip_text(self->uninstall_button, wait);
 }
 
 static gboolean rebuild_cb(gpointer data)
@@ -949,11 +914,30 @@ static void build_header(KondoReview *self)
 
 /* ---------- Construction ---------- */
 
-KondoReview *kondo_review_new(KondoReviewRemoveFn remove, KondoReviewBackFn back, gpointer data)
+static void on_simulate_clicked(GtkButton *button, KondoReview *self)
+{
+    (void)button;
+    if (self->simulate != NULL) {
+        self->simulate(self->data);
+    }
+}
+
+static void on_uninstall_clicked(GtkButton *button, KondoReview *self)
+{
+    (void)button;
+    if (self->uninstall != NULL) {
+        self->uninstall(self->data);
+    }
+}
+
+KondoReview *kondo_review_new(KondoReviewRemoveFn remove, KondoReviewBackFn back, KondoReviewBackFn simulate,
+                              KondoReviewBackFn uninstall, gpointer data)
 {
     KondoReview *self = g_new0(KondoReview, 1);
     self->remove = remove;
     self->back = back;
+    self->simulate = simulate;
+    self->uninstall = uninstall;
     self->data = data;
     self->items = g_ptr_array_new_with_free_func(g_object_unref);
     self->cards = g_ptr_array_new_with_free_func(card_free);
@@ -998,25 +982,25 @@ KondoReview *kondo_review_new(KondoReviewRemoveFn remove, KondoReviewBackFn back
     gtk_widget_set_valign(self->total_label, GTK_ALIGN_CENTER);
     gtk_box_append(GTK_BOX(footer), self->total_label);
 
-    GtkWidget *simulate = gtk_button_new();
+    GtkWidget *simulate_btn = gtk_button_new();
     GtkWidget *sim_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
     gtk_box_append(GTK_BOX(sim_box), gtk_image_new_from_icon_name("kondo-flask-conical-symbolic"));
     gtk_box_append(GTK_BOX(sim_box), gtk_label_new(_("Simuler sans rien supprimer")));
-    gtk_button_set_child(GTK_BUTTON(simulate), sim_box);
-    gtk_widget_add_css_class(simulate, "rv-button");
-    gtk_widget_set_valign(simulate, GTK_ALIGN_CENTER);
-    gtk_widget_set_sensitive(simulate, FALSE);
-    gtk_widget_set_tooltip_text(simulate, _("Bientôt disponible"));
-    gtk_box_append(GTK_BOX(footer), simulate);
+    gtk_button_set_child(GTK_BUTTON(simulate_btn), sim_box);
+    gtk_widget_add_css_class(simulate_btn, "rv-button");
+    gtk_widget_set_valign(simulate_btn, GTK_ALIGN_CENTER);
+    g_signal_connect(simulate_btn, "clicked", G_CALLBACK(on_simulate_clicked), self);
+    self->simulate_button = simulate_btn;
+    gtk_box_append(GTK_BOX(footer), simulate_btn);
 
-    GtkWidget *uninstall = gtk_button_new();
+    GtkWidget *uninstall_btn = gtk_button_new();
     self->uninstall_label = gtk_label_new(NULL);
-    gtk_button_set_child(GTK_BUTTON(uninstall), self->uninstall_label);
-    gtk_widget_add_css_class(uninstall, "primary");
-    gtk_widget_set_valign(uninstall, GTK_ALIGN_CENTER);
-    gtk_widget_set_sensitive(uninstall, FALSE);
-    gtk_widget_set_tooltip_text(uninstall, _("La suppression arrive dans une prochaine version : rien n’est supprimé pour l’instant"));
-    gtk_box_append(GTK_BOX(footer), uninstall);
+    gtk_button_set_child(GTK_BUTTON(uninstall_btn), self->uninstall_label);
+    gtk_widget_add_css_class(uninstall_btn, "primary");
+    gtk_widget_set_valign(uninstall_btn, GTK_ALIGN_CENTER);
+    g_signal_connect(uninstall_btn, "clicked", G_CALLBACK(on_uninstall_clicked), self);
+    self->uninstall_button = uninstall_btn;
+    gtk_box_append(GTK_BOX(footer), uninstall_btn);
     gtk_box_append(GTK_BOX(self->content), footer);
 
     build_header(self);
@@ -1088,4 +1072,23 @@ void kondo_review_remove_item(KondoReview *self, KondoItem *item)
 guint kondo_review_get_n_items(KondoReview *self)
 {
     return self->items->len;
+}
+
+GPtrArray *kondo_review_get_items(KondoReview *self)
+{
+    return self->items;
+}
+
+gboolean kondo_review_is_ready(KondoReview *self)
+{
+    if (self->items->len == 0) {
+        return FALSE;
+    }
+    for (guint i = 0; i < self->items->len; i++) {
+        KondoAnalysisState st = kondo_item_get_analysis_state(self->items->pdata[i]);
+        if (st == KONDO_ANALYSIS_NONE || st == KONDO_ANALYSIS_RUNNING) {
+            return FALSE;
+        }
+    }
+    return TRUE;
 }

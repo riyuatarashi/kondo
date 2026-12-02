@@ -15,6 +15,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <unistd.h>
 
 /* ---------- Outils CoreFoundation ---------- */
 
@@ -646,4 +647,34 @@ kd_status kd_sys_candidates(const kd_app *app, kd_candidate_list *out, const vol
         st = add_dock_candidate(app, out);
     }
     return st;
+}
+
+/* ---------- Plan (ADR-030) ---------- */
+
+kd_trust kd_sys_uninstaller_trust(const kd_app *app, char **signer)
+{
+    (void)app;
+    *signer = NULL;
+    return KD_TRUST_NONE; /* pas de désinstalleur d'éditeur sur Mac pour l'instant */
+}
+
+/* Droits nécessaires si l'élément n'appartient pas à l'utilisateur, ou si son
+ * dossier parent n'est pas modifiable par lui (apps installées par paquet). */
+bool kd_sys_path_needs_admin(const char *path)
+{
+    struct stat st;
+    if (lstat(path, &st) != 0) {
+        return false; /* absent : rien à supprimer */
+    }
+    if (st.st_uid != getuid()) {
+        return true;
+    }
+    char parent[4096];
+    snprintf(parent, sizeof parent, "%s", path);
+    char *slash = strrchr(parent, '/');
+    if (slash == NULL || slash == parent) {
+        return true;
+    }
+    *slash = '\0';
+    return access(parent, W_OK) != 0;
 }

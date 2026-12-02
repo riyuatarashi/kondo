@@ -1,1 +1,3 @@
 option('app', type: 'boolean', value: true, description: 'Construire l\'application GTK (désactiver pour ne compiler que le cœur et ses tests)')
+option('mac_signing_identity', type: 'string', value: '', description: 'macOS : identité de signature (ex. « Developer ID Application: … »), propre à chaque développeur, jamais versionnée')
+option('mac_team_id', type: 'string', value: '', description: 'macOS : identifiant d\'équipe Apple, pour que le service administrateur n\'accepte que Kondo (ADR-026)')

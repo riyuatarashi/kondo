@@ -21,3 +21,9 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 - Analyse des restes sur Windows (fichiers, registre, services, tâches planifiées, raccourcis) et sur macOS (~/Library, /Library, LaunchAgents et LaunchDaemons, outils d'aide, reçus de paquets, Dock), en lecture seule.
 - Garde-fous : jamais un emplacement système, un dossier général ou un élément partagé avec un autre logiciel installé ; données personnelles toujours listées et gardées par défaut, réglables pour tout le lot ou par logiciel.
 - Tailles mesurées sur macOS selon la place réellement occupée sur le disque.
+- Simulation de la désinstallation : ce que Kondo ferait pour chaque logiciel, vue technique de chaque opération, espace libéré, export du rapport.
+- Désinstallation réelle : confirmation fusionnée avec les droits (une seule demande par lot), désinstalleur officiel sous Windows (MSI via Windows Installer, attente de tous ses processus), suppression sans jamais suivre un lien ni une jonction, sauvegarde avant suppression (clés de registre, préférences, services), progression avec « Actions en direct », « Arrêter après ce logiciel » et action de fin de lot, ticket de caisse.
+- Processus administrateur revérifiant chaque opération : kondo-helper élevé par le contrôle de compte sous Windows, service SMAppService avec Touch ID sur macOS.
+- Désinstalleurs vérifiés par leur signature : non signés soumis à une demande de droits séparée, signés par un autre éditeur soumis à une confirmation explicite.
+- App ouverte pendant le lot : demande de fermeture, fermeture forcée ou report en fin de lot.
+- Fichier d'étapes et journal technique dans la base locale, sauvegardes rangées par lot.

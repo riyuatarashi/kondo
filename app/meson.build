@@ -22,11 +22,13 @@ else
   app_deps += cc.find_library('gdi32')
 endif
 
-executable('kondo',
+kondo_exe = executable('kondo',
   'src/main.c',
   'src/format.c',
   'src/kondo-item.c',
   'src/kondo-review.c',
+  'src/kondo-run.c',
+  'src/kondo-simulation.c',
   'src/kondo-window.c',
   resources,
   config_h,

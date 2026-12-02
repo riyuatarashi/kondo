@@ -10,6 +10,12 @@
 
 #include <windows.h>
 #include <winsvc.h>
+#include <wintrust.h>
+#include <softpub.h>
+#include <msi.h>
+#include <shellapi.h>
+#include <tlhelp32.h>
+#include <powrprof.h>
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -172,6 +178,12 @@ static kd_status read_uninstall_key(HKEY root, REGSAM view, const char *prefix, 
             app.version = reg_string(key, L"DisplayVersion");
             app.location = reg_string(key, L"InstallLocation");
             app.icon = reg_string(key, L"DisplayIcon");
+            app.uninstaller = reg_string(key, L"UninstallString");
+            DWORD msi = 0;
+            /* Paquet MSI : la sous-clé est le code produit {GUID}. */
+            if (reg_dword(key, L"WindowsInstaller", &msi) && msi == 1 && sub[0] == L'{') {
+                app.msi_product = utf16_to_utf8(sub);
+            }
             char *date = reg_string(key, L"InstallDate");
             app.install_date = parse_install_date(date);
             free(date);
@@ -909,4 +921,769 @@ kd_status kd_sys_candidates(const kd_app *app, kd_candidate_list *out, const vol
         st = scan_tasks(out);
     }
     return st;
+}
+
+/* ---------- Plan (ADR-030) : signature des désinstalleurs (F5.4) ---------- */
+
+/* Chemin de l'exécutable d'une commande « "C:\x\uninstall.exe" /S ». */
+static char *command_exe(const char *cmd)
+{
+    if (cmd == NULL) {
+        return NULL;
+    }
+    const char *start = cmd, *end;
+    if (*start == '"') {
+        start++;
+        end = strchr(start, '"');
+    } else {
+        /* Sans guillemets : jusqu'à « .exe » (les chemins peuvent contenir des espaces). */
+        const char *p = start;
+        end = NULL;
+        for (; *p; p++) {
+            if (_strnicmp(p, ".exe", 4) == 0) {
+                end = p + 4;
+                break;
+            }
+        }
+    }
+    if (end == NULL) {
+        end = start + strlen(start);
+    }
+    size_t n = (size_t)(end - start);
+    char *exe = malloc(n + 1);
+    if (exe != NULL) {
+        memcpy(exe, start, n);
+        exe[n] = '\0';
+    }
+    return exe;
+}
+
+/* Vérifie la signature Authenticode de `file` ; renvoie le nom du signataire
+ * (à libérer) si elle est valide, NULL sinon. Sans vérification de
+ * révocation en ligne : Kondo n'accède pas au réseau (ADR-014). */
+static char *verified_signer(const wchar_t *file)
+{
+    WINTRUST_FILE_INFO fi = {0};
+    fi.cbStruct = sizeof fi;
+    fi.pcwszFilePath = file;
+    WINTRUST_DATA wd = {0};
+    wd.cbStruct = sizeof wd;
+    wd.dwUIChoice = WTD_UI_NONE;
+    wd.fdwRevocationChecks = WTD_REVOKE_NONE;
+    wd.dwUnionChoice = WTD_CHOICE_FILE;
+    wd.pFile = &fi;
+    wd.dwStateAction = WTD_STATEACTION_VERIFY;
+    wd.dwProvFlags = WTD_CACHE_ONLY_URL_RETRIEVAL;
+    GUID action = WINTRUST_ACTION_GENERIC_VERIFY_V2;
+    LONG r = WinVerifyTrust(NULL, &action, &wd);
+    char *name = NULL;
+    if (r == ERROR_SUCCESS) {
+        CRYPT_PROVIDER_DATA *prov = WTHelperProvDataFromStateData(wd.hWVTStateData);
+        CRYPT_PROVIDER_SGNR *sgnr = prov ? WTHelperGetProvSignerFromChain(prov, 0, FALSE, 0) : NULL;
+        CRYPT_PROVIDER_CERT *cert = sgnr ? WTHelperGetProvCertFromChain(sgnr, 0) : NULL;
+        if (cert != NULL && cert->pCert != NULL) {
+            wchar_t buf[512];
+            if (CertGetNameStringW(cert->pCert, CERT_NAME_SIMPLE_DISPLAY_TYPE, 0, NULL, buf,
+                                   (DWORD)(sizeof buf / sizeof buf[0])) > 1) {
+                name = utf16_to_utf8(buf);
+            }
+        }
+    }
+    wd.dwStateAction = WTD_STATEACTION_CLOSE;
+    WinVerifyTrust(NULL, &action, &wd);
+    return name;
+}
+
+/* Signataire cohérent avec l'éditeur affiché : l'un contient le premier mot de l'autre. */
+static bool signer_matches(const char *signer, const char *publisher)
+{
+    if (publisher == NULL) {
+        return true; /* pas d'éditeur affiché : le signataire en tient lieu */
+    }
+    char s[512], p[512];
+    kd_fold(signer, s, sizeof s);
+    kd_fold(publisher, p, sizeof p);
+    char first[128];
+    size_t n = strcspn(p, " ,.");
+    if (n == 0 || n >= sizeof first) {
+        return false;
+    }
+    memcpy(first, p, n);
+    first[n] = '\0';
+    return strstr(s, first) != NULL;
+}
+
+kd_trust kd_sys_uninstaller_trust(const kd_app *app, char **signer)
+{
+    *signer = NULL;
+    if (app->uninstaller == NULL) {
+        return KD_TRUST_NONE;
+    }
+    wchar_t file[MAX_PATH * 4] = L"";
+    if (app->msi_product != NULL) {
+        /* Paquet MSI : on vérifie le paquet enregistré par Windows Installer,
+         * pas MsiExec (F5.4). */
+        wchar_t *product = utf8_to_utf16(app->msi_product);
+        DWORD len = (DWORD)(sizeof file / sizeof file[0]);
+        if (product == NULL || MsiGetProductInfoW(product, INSTALLPROPERTY_LOCALPACKAGE, file, &len) != ERROR_SUCCESS) {
+            file[0] = L'\0';
+        }
+        free(product);
+    } else {
+        char *exe = command_exe(app->uninstaller);
+        wchar_t *w = utf8_to_utf16(exe);
+        if (w != NULL) {
+            ExpandEnvironmentStringsW(w, file, (DWORD)(sizeof file / sizeof file[0]));
+        }
+        free(w);
+        free(exe);
+    }
+    if (file[0] == L'\0' || GetFileAttributesW(file) == INVALID_FILE_ATTRIBUTES) {
+        return KD_TRUST_UNSIGNED; /* introuvable : rien à vérifier, donc non vérifié */
+    }
+    char *name = verified_signer(file);
+    if (name == NULL) {
+        return KD_TRUST_UNSIGNED;
+    }
+    *signer = name;
+    return signer_matches(name, app->publisher) ? KD_TRUST_SIGNED : KD_TRUST_MISMATCH;
+}
+
+bool kd_sys_path_needs_admin(const char *path)
+{
+    (void)path;
+    return false; /* sous Windows, décidé par l'emplacement lors de l'analyse */
+}
+
+/* ======================================================================
+ * Exécution (F4, F5.5, ADR-030)
+ * ====================================================================== */
+
+kd_status kd_sys_make_dir(const char *path)
+{
+    wchar_t *w = utf8_to_utf16(path);
+    BOOL ok = w != NULL && (CreateDirectoryW(w, NULL) || GetLastError() == ERROR_ALREADY_EXISTS);
+    free(w);
+    return ok ? KD_OK : kd_fail(KD_ERR_IO, "création de %s impossible", path);
+}
+
+bool kd_sys_path_exists(const char *path)
+{
+    wchar_t *w = long_path(path);
+    bool exists = w != NULL && GetFileAttributesW(w) != INVALID_FILE_ATTRIBUTES;
+    free(w);
+    return exists;
+}
+
+kd_status kd_sys_copy_file(const char *src, const char *dst)
+{
+    wchar_t *s = long_path(src), *d = long_path(dst);
+    BOOL ok = s != NULL && d != NULL && CopyFileW(s, d, FALSE);
+    free(s);
+    free(d);
+    return ok ? KD_OK : kd_fail(KD_ERR_IO, "sauvegarde de %s impossible", src);
+}
+
+/* Lance une commande (sans fenêtre), sortie éventuellement redirigée vers
+ * `out_file`, et attend sa fin. Renvoie le code de sortie, -1 en cas d'échec. */
+static long run_command(const wchar_t *cmdline, const char *out_file)
+{
+    wchar_t *cmd = _wcsdup(cmdline);
+    if (cmd == NULL) {
+        return -1;
+    }
+    STARTUPINFOW si = {0};
+    si.cb = sizeof si;
+    HANDLE out = INVALID_HANDLE_VALUE;
+    if (out_file != NULL) {
+        SECURITY_ATTRIBUTES sa = {sizeof sa, NULL, TRUE};
+        wchar_t *w = utf8_to_utf16(out_file);
+        out = w ? CreateFileW(w, GENERIC_WRITE, 0, &sa, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL)
+                : INVALID_HANDLE_VALUE;
+        free(w);
+        if (out == INVALID_HANDLE_VALUE) {
+            free(cmd);
+            return -1;
+        }
+        si.dwFlags = STARTF_USESTDHANDLES;
+        si.hStdOutput = out;
+        si.hStdError = out;
+    }
+    PROCESS_INFORMATION pi = {0};
+    BOOL started = CreateProcessW(NULL, cmd, NULL, NULL, out_file != NULL, CREATE_NO_WINDOW, NULL, NULL, &si, &pi);
+    free(cmd);
+    long code = -1;
+    if (started) {
+        WaitForSingleObject(pi.hProcess, 120000);
+        DWORD exit_code = 0;
+        if (GetExitCodeProcess(pi.hProcess, &exit_code)) {
+            code = (long)exit_code;
+        }
+        CloseHandle(pi.hProcess);
+        CloseHandle(pi.hThread);
+    }
+    if (out != INVALID_HANDLE_VALUE) {
+        CloseHandle(out);
+    }
+    return code;
+}
+
+/* ---------- Suppression sans suivre les liens (F5.5) ---------- */
+
+typedef struct {
+    const kd_op *op;
+    kd_report_fn report;
+    void *user;
+    const volatile int *cancel;
+    int64_t pending;
+} delete_ctx;
+
+static void flush(delete_ctx *ctx, bool force)
+{
+    if (ctx->report != NULL && ctx->pending > 0 && (force || ctx->pending >= 8 * 1024 * 1024)) {
+        ctx->report(ctx->op, "progress", NULL, ctx->pending, ctx->user);
+        ctx->pending = 0;
+    }
+}
+
+/* Supprime l'élément `w` (chemin long \\?\...) dont on connaît les attributs. */
+static kd_status delete_tree(const wchar_t *w, DWORD attrs, int64_t size, delete_ctx *ctx)
+{
+    if (ctx->cancel != NULL && *ctx->cancel) {
+        return kd_fail(KD_ERR_CANCELLED, "lot arrêté");
+    }
+    if (attrs & FILE_ATTRIBUTE_READONLY) {
+        SetFileAttributesW(w, attrs & ~FILE_ATTRIBUTE_READONLY);
+    }
+    if (attrs & FILE_ATTRIBUTE_REPARSE_POINT) {
+        /* Lien ou jonction : supprimé lui-même, jamais sa cible. */
+        BOOL ok = (attrs & FILE_ATTRIBUTE_DIRECTORY) ? RemoveDirectoryW(w) : DeleteFileW(w);
+        return ok ? KD_OK : kd_fail(KD_ERR_IO, "suppression d'un lien impossible (erreur %lu)", GetLastError());
+    }
+    if (!(attrs & FILE_ATTRIBUTE_DIRECTORY)) {
+        if (!DeleteFileW(w)) {
+            return kd_fail(KD_ERR_IO, "suppression d'un fichier impossible (erreur %lu)", GetLastError());
+        }
+        ctx->pending += size;
+        flush(ctx, false);
+        return KD_OK;
+    }
+    size_t n = wcslen(w);
+    wchar_t *pattern = malloc((n + 3) * sizeof *pattern);
+    if (pattern == NULL) {
+        return kd_fail(KD_ERR_NOMEM, "mémoire insuffisante");
+    }
+    swprintf(pattern, n + 3, L"%ls\\*", w);
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileExW(pattern, FindExInfoBasic, &fd, FindExSearchNameMatch, NULL, FIND_FIRST_EX_LARGE_FETCH);
+    free(pattern);
+    kd_status st = KD_OK;
+    if (h != INVALID_HANDLE_VALUE) {
+        do {
+            if (wcscmp(fd.cFileName, L".") == 0 || wcscmp(fd.cFileName, L"..") == 0) {
+                continue;
+            }
+            size_t len = n + wcslen(fd.cFileName) + 2;
+            wchar_t *child = malloc(len * sizeof *child);
+            if (child == NULL) {
+                st = kd_fail(KD_ERR_NOMEM, "mémoire insuffisante");
+                break;
+            }
+            swprintf(child, len, L"%ls\\%ls", w, fd.cFileName);
+            st = delete_tree(child, fd.dwFileAttributes, ((int64_t)fd.nFileSizeHigh << 32) | fd.nFileSizeLow, ctx);
+            free(child);
+        } while (st == KD_OK && FindNextFileW(h, &fd));
+        FindClose(h);
+    }
+    if (st == KD_OK && !RemoveDirectoryW(w)) {
+        st = kd_fail(KD_ERR_IO, "suppression d'un dossier impossible (erreur %lu)", GetLastError());
+    }
+    return st;
+}
+
+/* Chemin réel d'un dossier ouvert, sans préfixe \\?\ (UTF-8, à libérer). */
+static char *real_dir_path(const wchar_t *dir)
+{
+    HANDLE h = CreateFileW(dir, FILE_LIST_DIRECTORY, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
+                           OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
+    if (h == INVALID_HANDLE_VALUE) {
+        return NULL;
+    }
+    wchar_t buf[MAX_PATH * 8];
+    DWORD n = GetFinalPathNameByHandleW(h, buf, (DWORD)(sizeof buf / sizeof buf[0]), VOLUME_NAME_DOS);
+    CloseHandle(h);
+    if (n == 0 || n >= sizeof buf / sizeof buf[0]) {
+        return NULL;
+    }
+    const wchar_t *p = buf;
+    if (wcsncmp(p, L"\\\\?\\UNC\\", 8) == 0) {
+        p += 6; /* « \\?\UNC\serveur » → « \\serveur » */
+        buf[6] = L'\\';
+    } else if (wcsncmp(p, L"\\\\?\\", 4) == 0) {
+        p += 4;
+    }
+    return utf16_to_utf8(p);
+}
+
+kd_status kd_sys_delete_path(const char *path, const kd_op *op, kd_report_fn report, void *user,
+                             const volatile int *cancel)
+{
+    if (path == NULL || !((path[0] && path[1] == ':' && (path[2] == '\\' || path[2] == '/')) ||
+                          (path[0] == '\\' && path[1] == '\\'))) {
+        return kd_fail(KD_ERR_REFUSED, "chemin non absolu refusé : %s", path ? path : "(nul)");
+    }
+    /* Parent attendu, tel que résolu sans tenir compte des liens. */
+    char *parent = kd_strdup(path);
+    if (parent == NULL) {
+        return kd_fail(KD_ERR_NOMEM, "mémoire insuffisante");
+    }
+    size_t n = strlen(parent);
+    while (n > 3 && (parent[n - 1] == '\\' || parent[n - 1] == '/')) {
+        parent[--n] = '\0';
+    }
+    char *sep = strrchr(parent, '\\');
+    char *sep2 = strrchr(parent, '/');
+    if (sep2 > sep) {
+        sep = sep2;
+    }
+    if (sep == NULL || sep[1] == '\0' || sep - parent < 2) {
+        free(parent);
+        return kd_fail(KD_ERR_REFUSED, "chemin refusé : %s", path);
+    }
+    *sep = '\0';
+    wchar_t *wparent = long_path(parent);
+    wchar_t wfull[MAX_PATH * 8];
+    wchar_t *wp = utf8_to_utf16(parent);
+    DWORD fn = wp ? GetFullPathNameW(wp, (DWORD)(sizeof wfull / sizeof wfull[0]), wfull, NULL) : 0;
+    free(wp);
+    char *expected = fn ? utf16_to_utf8(wfull) : NULL;
+    char *real = wparent ? real_dir_path(wparent) : NULL;
+    free(wparent);
+    bool same = expected != NULL && real != NULL && _stricmp(expected, real) == 0;
+    free(expected);
+    free(real);
+    free(parent);
+    if (!same) {
+        /* Un élément du chemin a été remplacé par un lien ou une jonction. */
+        return kd_fail(KD_ERR_REFUSED, "chemin réel différent du chemin prévu : %s", path);
+    }
+
+    wchar_t *w = long_path(path);
+    if (w == NULL) {
+        return kd_fail(KD_ERR_NOMEM, "mémoire insuffisante");
+    }
+    WIN32_FILE_ATTRIBUTE_DATA data;
+    kd_status st;
+    if (!GetFileAttributesExW(w, GetFileExInfoStandard, &data)) {
+        st = KD_OK; /* déjà absent */
+    } else {
+        delete_ctx ctx = {op, report, user, cancel, 0};
+        st = delete_tree(w, data.dwFileAttributes, ((int64_t)data.nFileSizeHigh << 32) | data.nFileSizeLow, &ctx);
+        flush(&ctx, true);
+    }
+    free(w);
+    return st;
+}
+
+/* ---------- Registre ---------- */
+
+/* « HKLM\SOFTWARE\Éditeur » → racine et sous-clé (UTF-16, à libérer). */
+static bool split_key(const char *key, HKEY *root, wchar_t **sub)
+{
+    if (strncmp(key, "HKLM\\", 5) == 0) {
+        *root = HKEY_LOCAL_MACHINE;
+    } else if (strncmp(key, "HKCU\\", 5) == 0) {
+        *root = HKEY_CURRENT_USER;
+    } else {
+        return false;
+    }
+    *sub = utf8_to_utf16(key + 5);
+    return *sub != NULL;
+}
+
+kd_status kd_sys_backup_regkey(const char *key, const char *file)
+{
+    wchar_t *wkey = utf8_to_utf16(key), *wfile = utf8_to_utf16(file);
+    kd_status st = kd_fail(KD_ERR_NOMEM, "mémoire insuffisante");
+    if (wkey != NULL && wfile != NULL) {
+        wchar_t cmd[4096];
+        swprintf(cmd, sizeof cmd / sizeof cmd[0], L"reg.exe export \"%ls\" \"%ls\" /y", wkey, wfile);
+        st = run_command(cmd, NULL) == 0 ? KD_OK : kd_fail(KD_ERR_IO, "sauvegarde de la clé %s impossible", key);
+    }
+    free(wkey);
+    free(wfile);
+    return st;
+}
+
+kd_status kd_sys_delete_regkey(const char *key)
+{
+    HKEY root;
+    wchar_t *sub = NULL;
+    if (!split_key(key, &root, &sub)) {
+        return kd_fail(KD_ERR_REFUSED, "clé refusée : %s", key);
+    }
+    wchar_t *last = wcsrchr(sub, L'\\');
+    if (last == NULL) {
+        free(sub);
+        return kd_fail(KD_ERR_REFUSED, "clé de premier niveau refusée : %s", key);
+    }
+    *last = L'\0';
+    HKEY parent;
+    LONG r = RegOpenKeyExW(root, sub, 0, KEY_ALL_ACCESS | KEY_WOW64_64KEY, &parent);
+    if (r == ERROR_FILE_NOT_FOUND) {
+        free(sub);
+        return KD_OK;
+    }
+    if (r != ERROR_SUCCESS) {
+        free(sub);
+        return kd_fail(KD_ERR_IO, "ouverture de la clé %s impossible (erreur %ld)", key, r);
+    }
+    r = RegDeleteTreeW(parent, last + 1);
+    if (r == ERROR_SUCCESS || r == ERROR_FILE_NOT_FOUND) {
+        LONG r2 = RegDeleteKeyExW(parent, last + 1, KEY_WOW64_64KEY, 0);
+        r = (r2 == ERROR_FILE_NOT_FOUND) ? ERROR_SUCCESS : r2;
+    }
+    RegCloseKey(parent);
+    free(sub);
+    return r == ERROR_SUCCESS ? KD_OK : kd_fail(KD_ERR_IO, "suppression de la clé %s impossible (erreur %ld)", key, r);
+}
+
+/* ---------- Services et tâches ---------- */
+
+kd_status kd_sys_backup_service(const char *name, const char *file)
+{
+    char key[600];
+    snprintf(key, sizeof key, "HKLM\\SYSTEM\\CurrentControlSet\\Services\\%s", name);
+    return kd_sys_backup_regkey(key, file);
+}
+
+kd_status kd_sys_delete_service(const char *name)
+{
+    wchar_t *w = utf8_to_utf16(name);
+    if (w == NULL) {
+        return kd_fail(KD_ERR_NOMEM, "mémoire insuffisante");
+    }
+    SC_HANDLE scm = OpenSCManagerW(NULL, NULL, SC_MANAGER_CONNECT);
+    SC_HANDLE svc = scm ? OpenServiceW(scm, w, SERVICE_STOP | SERVICE_QUERY_STATUS | DELETE) : NULL;
+    free(w);
+    kd_status st = KD_OK;
+    if (svc == NULL) {
+        DWORD err = GetLastError();
+        st = err == ERROR_SERVICE_DOES_NOT_EXIST ? KD_OK
+                                                 : kd_fail(KD_ERR_IO, "ouverture du service %s impossible (erreur %lu)",
+                                                           name, err);
+    } else {
+        SERVICE_STATUS status;
+        ControlService(svc, SERVICE_CONTROL_STOP, &status);
+        for (int i = 0; i < 60 && QueryServiceStatus(svc, &status) && status.dwCurrentState != SERVICE_STOPPED; i++) {
+            Sleep(500);
+        }
+        if (!DeleteService(svc) && GetLastError() != ERROR_SERVICE_MARKED_FOR_DELETE) {
+            st = kd_fail(KD_ERR_IO, "suppression du service %s impossible (erreur %lu)", name, GetLastError());
+        }
+        CloseServiceHandle(svc);
+    }
+    if (scm != NULL) {
+        CloseServiceHandle(scm);
+    }
+    return st;
+}
+
+kd_status kd_sys_backup_task(const char *name, const char *file)
+{
+    wchar_t *w = utf8_to_utf16(name);
+    if (w == NULL) {
+        return kd_fail(KD_ERR_NOMEM, "mémoire insuffisante");
+    }
+    wchar_t cmd[2048];
+    swprintf(cmd, sizeof cmd / sizeof cmd[0], L"schtasks.exe /query /xml /tn \"%ls\"", w);
+    free(w);
+    return run_command(cmd, file) == 0 ? KD_OK : kd_fail(KD_ERR_IO, "sauvegarde de la tâche %s impossible", name);
+}
+
+kd_status kd_sys_delete_task(const char *name)
+{
+    wchar_t *w = utf8_to_utf16(name);
+    if (w == NULL) {
+        return kd_fail(KD_ERR_NOMEM, "mémoire insuffisante");
+    }
+    wchar_t cmd[2048];
+    swprintf(cmd, sizeof cmd / sizeof cmd[0], L"schtasks.exe /delete /tn \"%ls\" /f", w);
+    free(w);
+    return run_command(cmd, NULL) == 0 ? KD_OK : kd_fail(KD_ERR_IO, "suppression de la tâche %s impossible", name);
+}
+
+/* ---------- Propres à macOS ---------- */
+
+kd_status kd_sys_delete_launchd(const char *plist)
+{
+    return kd_fail(KD_ERR_INVALID, "LaunchAgent sans objet sous Windows : %s", plist);
+}
+
+kd_status kd_sys_remove_dock(const char *app_path)
+{
+    return kd_fail(KD_ERR_INVALID, "Dock sans objet sous Windows : %s", app_path);
+}
+
+kd_status kd_sys_backup_dock(const char *dir)
+{
+    (void)dir;
+    return KD_OK;
+}
+
+kd_status kd_sys_forget_receipt(const char *receipt)
+{
+    return kd_fail(KD_ERR_INVALID, "reçu de paquet sans objet sous Windows : %s", receipt);
+}
+
+/* ---------- Désinstalleurs officiels (F4.1, F5.4) ---------- */
+
+static bool process_is_elevated(void)
+{
+    HANDLE token = NULL;
+    TOKEN_ELEVATION elevation = {0};
+    DWORD size = 0;
+    bool elevated = OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token) &&
+                    GetTokenInformation(token, TokenElevation, &elevation, sizeof elevation, &size) &&
+                    elevation.TokenIsElevated;
+    if (token != NULL) {
+        CloseHandle(token);
+    }
+    return elevated;
+}
+
+kd_status kd_sys_run_uninstaller(const kd_app *app, const char *command, bool elevate, const volatile int *cancel)
+{
+    (void)cancel; /* un désinstalleur lancé n'est jamais interrompu */
+    /* MSI : Windows Installer avec le code produit, plutôt que la commande déclarée. */
+    char msi[256];
+    const char *cmd8 = command;
+    if (app != NULL && app->msi_product != NULL) {
+        snprintf(msi, sizeof msi, "msiexec.exe /x %s", app->msi_product);
+        cmd8 = msi;
+    }
+    char *exe8 = command_exe(cmd8);
+    const char *params8 = cmd8 + (cmd8[0] == '"' ? 1 : 0) + (exe8 ? strlen(exe8) : 0);
+    if (*params8 == '"') {
+        params8++;
+    }
+    while (*params8 == ' ') {
+        params8++;
+    }
+    wchar_t *wexe_raw = utf8_to_utf16(exe8), *wparams = utf8_to_utf16(params8);
+    free(exe8);
+    wchar_t wexe[MAX_PATH * 4];
+    if (wexe_raw == NULL || wparams == NULL ||
+        ExpandEnvironmentStringsW(wexe_raw, wexe, (DWORD)(sizeof wexe / sizeof wexe[0])) == 0) {
+        free(wexe_raw);
+        free(wparams);
+        return kd_fail(KD_ERR_NOMEM, "mémoire insuffisante");
+    }
+    free(wexe_raw);
+
+    /* Le désinstalleur et tous les processus qu'il lance sont suivis dans un
+     * job : il n'est terminé que lorsque le dernier s'est fermé (F4.1). */
+    HANDLE job = CreateJobObjectW(NULL, NULL);
+    HANDLE process = NULL;
+    if (elevate && !process_is_elevated()) {
+        /* Demande de droits séparée (désinstalleur non signé, F5.4). */
+        SHELLEXECUTEINFOW sei = {0};
+        sei.cbSize = sizeof sei;
+        sei.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC;
+        sei.lpVerb = L"runas";
+        sei.lpFile = wexe;
+        sei.lpParameters = wparams;
+        sei.nShow = SW_SHOWNORMAL;
+        if (ShellExecuteExW(&sei)) {
+            process = sei.hProcess;
+        }
+    } else {
+        size_t n = wcslen(wexe) + wcslen(wparams) + 4;
+        wchar_t *line = malloc(n * sizeof *line);
+        STARTUPINFOW si = {0};
+        si.cb = sizeof si;
+        PROCESS_INFORMATION pi = {0};
+        if (line != NULL) {
+            swprintf(line, n, L"\"%ls\" %ls", wexe, wparams);
+            if (CreateProcessW(NULL, line, NULL, NULL, FALSE, CREATE_SUSPENDED, NULL, NULL, &si, &pi)) {
+                if (job != NULL) {
+                    AssignProcessToJobObject(job, pi.hProcess);
+                }
+                ResumeThread(pi.hThread);
+                CloseHandle(pi.hThread);
+                process = pi.hProcess;
+            }
+        }
+        free(line);
+    }
+    free(wparams);
+    if (process == NULL) {
+        if (job != NULL) {
+            CloseHandle(job);
+        }
+        return kd_fail(KD_ERR_IO, "lancement du désinstalleur impossible (erreur %lu)", GetLastError());
+    }
+    if (job != NULL) {
+        AssignProcessToJobObject(job, process); /* sans effet s'il y est déjà */
+    }
+
+    /* Attente : le processus, puis tous ceux du job ; 10 minutes au plus. */
+    const DWORD limit_ms = 10 * 60 * 1000;
+    DWORD waited = 0;
+    WaitForSingleObject(process, limit_ms);
+    DWORD exit_code = 0;
+    GetExitCodeProcess(process, &exit_code);
+    CloseHandle(process);
+    kd_status st = KD_OK;
+    while (job != NULL && waited < limit_ms) {
+        JOBOBJECT_BASIC_ACCOUNTING_INFORMATION info = {0};
+        if (!QueryInformationJobObject(job, JobObjectBasicAccountingInformation, &info, sizeof info, NULL) ||
+            info.ActiveProcesses == 0) {
+            break;
+        }
+        Sleep(500);
+        waited += 500;
+    }
+    if (waited >= limit_ms) {
+        st = kd_fail(KD_ERR_IO, "le désinstalleur n'a pas fini au bout de 10 minutes");
+    } else if (exit_code != 0 && exit_code != 3010 && exit_code != 1641 && exit_code != STILL_ACTIVE) {
+        st = kd_fail(KD_ERR_IO, "le désinstalleur s'est terminé avec le code %lu", exit_code);
+    }
+    if (job != NULL) {
+        CloseHandle(job);
+    }
+    return st;
+}
+
+/* ---------- Apps ouvertes (F4.6) ---------- */
+
+typedef struct {
+    DWORD *pids;
+    size_t count;
+} pid_list;
+
+/* Processus dont l'exécutable est dans le dossier `location`. */
+static pid_list processes_in(const char *location)
+{
+    pid_list list = {NULL, 0};
+    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (snap == INVALID_HANDLE_VALUE) {
+        return list;
+    }
+    size_t cap = 0;
+    PROCESSENTRY32W pe = {0};
+    pe.dwSize = sizeof pe;
+    size_t n = strlen(location);
+    for (BOOL ok = Process32FirstW(snap, &pe); ok; ok = Process32NextW(snap, &pe)) {
+        HANDLE h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pe.th32ProcessID);
+        if (h == NULL) {
+            continue;
+        }
+        wchar_t image[MAX_PATH * 4];
+        DWORD len = (DWORD)(sizeof image / sizeof image[0]);
+        if (QueryFullProcessImageNameW(h, 0, image, &len)) {
+            char *path = utf16_to_utf8(image);
+            if (path != NULL && _strnicmp(path, location, n) == 0 && (path[n] == '\\' || path[n] == '/')) {
+                if (list.count == cap) {
+                    cap = cap ? cap * 2 : 8;
+                    DWORD *more = realloc(list.pids, cap * sizeof *more);
+                    if (more != NULL) {
+                        list.pids = more;
+                    }
+                }
+                if (list.count < cap) {
+                    list.pids[list.count++] = pe.th32ProcessID;
+                }
+            }
+            free(path);
+        }
+        CloseHandle(h);
+    }
+    CloseHandle(snap);
+    return list;
+}
+
+static BOOL CALLBACK close_window(HWND hwnd, LPARAM data)
+{
+    const pid_list *list = (const pid_list *)data;
+    DWORD pid = 0;
+    GetWindowThreadProcessId(hwnd, &pid);
+    for (size_t i = 0; i < list->count; i++) {
+        if (list->pids[i] == pid && IsWindowVisible(hwnd)) {
+            PostMessageW(hwnd, WM_CLOSE, 0, 0);
+        }
+    }
+    return TRUE;
+}
+
+kd_status kd_sys_quit_app(const char *location, const char *bundle_id)
+{
+    (void)bundle_id;
+    for (int attempt = 0; attempt < 3; attempt++) {
+        pid_list list = processes_in(location);
+        if (list.count == 0) {
+            free(list.pids);
+            return KD_OK;
+        }
+        EnumWindows(close_window, (LPARAM)&list); /* demande polie : fermer les fenêtres */
+        free(list.pids);
+        Sleep(2000);
+    }
+    pid_list list = processes_in(location);
+    bool running = list.count > 0;
+    free(list.pids);
+    return running ? kd_fail(KD_ERR_BUSY, "l'app est toujours ouverte") : KD_OK;
+}
+
+kd_status kd_sys_force_quit(const char *location)
+{
+    pid_list list = processes_in(location);
+    for (size_t i = 0; i < list.count; i++) {
+        HANDLE h = OpenProcess(PROCESS_TERMINATE, FALSE, list.pids[i]);
+        if (h != NULL) {
+            TerminateProcess(h, 1);
+            CloseHandle(h);
+        }
+    }
+    free(list.pids);
+    return KD_OK;
+}
+
+/* ---------- Fin de lot (F4.10) et durcissement (F5.5) ---------- */
+
+kd_status kd_sys_end_action(kd_end_action action)
+{
+    if (action == KD_END_SLEEP) {
+        return SetSuspendState(FALSE, FALSE, FALSE) ? KD_OK : kd_fail(KD_ERR_IO, "mise en veille impossible");
+    }
+    HANDLE token = NULL;
+    if (OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, &token)) {
+        TOKEN_PRIVILEGES tp = {0};
+        tp.PrivilegeCount = 1;
+        tp.Privileges[0].Attributes = SE_PRIVILEGE_ENABLED;
+        if (LookupPrivilegeValueW(NULL, SE_SHUTDOWN_NAME, &tp.Privileges[0].Luid)) {
+            AdjustTokenPrivileges(token, FALSE, &tp, 0, NULL, NULL);
+        }
+        CloseHandle(token);
+    }
+    UINT flags = action == KD_END_RESTART ? EWX_REBOOT : (EWX_SHUTDOWN | EWX_POWEROFF);
+    return ExitWindowsEx(flags, SHTDN_REASON_MAJOR_APPLICATION | SHTDN_REASON_FLAG_PLANNED)
+               ? KD_OK
+               : kd_fail(KD_ERR_IO, "redémarrage ou arrêt impossible");
+}
+
+void kd_sys_harden(void)
+{
+    /* RedirectionGuard (Windows 11) : le processus refuse de suivre les
+     * jonctions créées par un utilisateur non administrateur (F5.5). */
+    typedef struct {
+        DWORD flags; /* bit 0 : EnforceRedirectionTrust */
+    } redirection_policy;
+    redirection_policy policy = {1};
+    typedef BOOL(WINAPI * set_policy_fn)(int, PVOID, SIZE_T);
+    set_policy_fn set_policy =
+        (set_policy_fn)(void (*)(void))GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "SetProcessMitigationPolicy");
+    if (set_policy != NULL) {
+        set_policy(16 /* ProcessRedirectionTrustPolicy */, &policy, sizeof policy);
+    }
 }

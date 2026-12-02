@@ -89,7 +89,9 @@
     </property>
 
     <child>
-      <object class="GtkBox">
+      <object class="GtkOverlay" id="root_overlay">
+        <child>
+      <object class="GtkBox" id="root_box">
         <property name="orientation">vertical</property>
         <child>
           <object class="GtkStack" id="main_stack">
@@ -444,6 +446,8 @@
             <property name="xalign">1</property>
             <style><class name="version"/></style>
           </object>
+        </child>
+      </object>
         </child>
       </object>
     </child>

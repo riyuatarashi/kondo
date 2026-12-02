@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: kondo\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-01 15:41+0100\n"
+"POT-Creation-Date: 2026-12-01 16:45+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -19,485 +19,1215 @@ msgstr ""
 "Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
 
 #. TRANSLATORS: taille en gigaoctets, par exemple « 40,2 Go »
-#: app/src/format.c:34
+#: app/src/format.c:35
 #, c-format
 msgid "%s Go"
 msgstr ""
 
-#: app/src/format.c:38
+#: app/src/format.c:39
 #, c-format
 msgid "%.0f Mo"
 msgstr ""
 
-#: app/src/format.c:40
+#: app/src/format.c:41
 #, c-format
 msgid "%.0f Ko"
 msgstr ""
 
-#: app/src/format.c:58
+#: app/src/format.c:59
 msgid "aujourd’hui"
 msgstr ""
 
-#: app/src/format.c:61
+#: app/src/format.c:62
 msgid "hier"
 msgstr ""
 
-#: app/src/format.c:64
+#: app/src/format.c:65
 #, c-format
 msgid "il y a %d jours"
 msgstr ""
 
-#: app/src/format.c:68
+#: app/src/format.c:69
 #, c-format
 msgid "il y a %d semaine"
 msgid_plural "il y a %d semaines"
 msgstr[0] ""
 msgstr[1] ""
 
-#: app/src/format.c:71
+#: app/src/format.c:72
 #, c-format
 msgid "il y a %d mois"
 msgstr ""
 
-#: app/src/format.c:74
+#: app/src/format.c:75
 #, c-format
 msgid "il y a %d an"
 msgid_plural "il y a %d ans"
 msgstr[0] ""
 msgstr[1] ""
 
-#: app/src/format.c:80
+#: app/src/format.c:81
 msgid "janv."
 msgstr ""
 
-#: app/src/format.c:80
+#: app/src/format.c:81
 msgid "févr."
 msgstr ""
 
-#: app/src/format.c:80
+#: app/src/format.c:81
 msgid "mars"
 msgstr ""
 
-#: app/src/format.c:80
+#: app/src/format.c:81
 msgid "avr."
 msgstr ""
 
-#: app/src/format.c:80
+#: app/src/format.c:81
 msgid "mai"
 msgstr ""
 
-#: app/src/format.c:80
+#: app/src/format.c:81
 msgid "juin"
 msgstr ""
 
-#: app/src/format.c:81
+#: app/src/format.c:82
 msgid "juil."
 msgstr ""
 
-#: app/src/format.c:81
+#: app/src/format.c:82
 msgid "août"
 msgstr ""
 
-#: app/src/format.c:81
+#: app/src/format.c:82
 msgid "sept."
 msgstr ""
 
-#: app/src/format.c:81
+#: app/src/format.c:82
 msgid "oct."
 msgstr ""
 
-#: app/src/format.c:81
+#: app/src/format.c:82
 msgid "nov."
 msgstr ""
 
-#: app/src/format.c:81
+#: app/src/format.c:82
 msgid "déc."
 msgstr ""
 
-#: app/src/kondo-review.c:120
+#: app/src/kondo-review.c:77
 msgid "Icône du Dock"
 msgstr ""
 
-#: app/src/kondo-review.c:122
+#: app/src/kondo-review.c:79
 #, c-format
 msgid "Service « %s »"
 msgstr ""
 
-#: app/src/kondo-review.c:124
+#: app/src/kondo-review.c:81
 #, c-format
 msgid "Tâche planifiée %s"
 msgstr ""
 
-#: app/src/kondo-review.c:131
+#: app/src/kondo-review.c:88
 #, c-format
 msgid "Reçu d’installation %s"
 msgstr ""
 
-#: app/src/kondo-review.c:142
+#: app/src/kondo-review.c:99
 msgid "L’application elle-même"
 msgstr ""
 
-#: app/src/kondo-review.c:144
+#: app/src/kondo-review.c:101
 msgid "Données de l’application"
 msgstr ""
 
-#: app/src/kondo-review.c:146
+#: app/src/kondo-review.c:103
 msgid "Caches"
 msgstr ""
 
-#: app/src/kondo-review.c:148
+#: app/src/kondo-review.c:105
 msgid "Préférences"
 msgstr ""
 
-#: app/src/kondo-review.c:150
+#: app/src/kondo-review.c:107
 msgid "Journaux"
 msgstr ""
 
-#: app/src/kondo-review.c:152
+#: app/src/kondo-review.c:109
 msgid "Conteneur de l’application"
 msgstr ""
 
-#: app/src/kondo-review.c:154
+#: app/src/kondo-review.c:111
 msgid "État des fenêtres"
 msgstr ""
 
-#: app/src/kondo-review.c:156
+#: app/src/kondo-review.c:113
 msgid "Raccourci vers l’application"
 msgstr ""
 
-#: app/src/kondo-review.c:158
+#: app/src/kondo-review.c:115
 msgid "Service Windows"
 msgstr ""
 
-#: app/src/kondo-review.c:160
+#: app/src/kondo-review.c:117
 msgid "Tâche planifiée"
 msgstr ""
 
-#: app/src/kondo-review.c:162
+#: app/src/kondo-review.c:119
 msgid "Clé de registre"
 msgstr ""
 
-#: app/src/kondo-review.c:164
+#: app/src/kondo-review.c:121
 msgid "Entrée de la liste des programmes installés"
 msgstr ""
 
-#: app/src/kondo-review.c:166
+#: app/src/kondo-review.c:123
 msgid "Lancement automatique"
 msgstr ""
 
-#: app/src/kondo-review.c:168
+#: app/src/kondo-review.c:125
 msgid "Outil d’aide avec droits administrateur"
 msgstr ""
 
-#: app/src/kondo-review.c:170
+#: app/src/kondo-review.c:127
 msgid "Reçu d’installation"
 msgstr ""
 
-#: app/src/kondo-review.c:172
+#: app/src/kondo-review.c:129
 msgid "Lien vers l’application"
 msgstr ""
 
-#: app/src/kondo-review.c:174
+#: app/src/kondo-review.c:131
 msgid "Reste de l’application"
 msgstr ""
 
-#: app/src/kondo-review.c:180
+#: app/src/kondo-review.c:137
 msgid "Tes données, supprimées selon ton choix"
 msgstr ""
 
-#: app/src/kondo-review.c:181
+#: app/src/kondo-review.c:138
 msgid "Tes données, gardées selon ton choix"
 msgstr ""
 
-#: app/src/kondo-review.c:184
+#: app/src/kondo-review.c:141
 #, c-format
 msgid "%s · peut-être partagé avec un autre logiciel"
 msgstr ""
 
-#: app/src/kondo-review.c:437
+#: app/src/kondo-review.c:394
 #, c-format
 msgid " · version %s"
 msgstr ""
 
-#: app/src/kondo-review.c:437
+#: app/src/kondo-review.c:394
 #, c-format
 msgid "version %s"
 msgstr ""
 
-#: app/src/kondo-review.c:454
+#: app/src/kondo-review.c:411
 msgid "Données perso."
 msgstr ""
 
-#: app/src/kondo-review.c:457
+#: app/src/kondo-review.c:414
 msgid "Par défaut"
 msgstr ""
 
-#: app/src/kondo-review.c:457
+#: app/src/kondo-review.c:414
 msgid "Garder"
 msgstr ""
 
-#: app/src/kondo-review.c:457
+#: app/src/kondo-review.c:414
 msgid "Supprimer"
 msgstr ""
 
-#: app/src/kondo-review.c:464
+#: app/src/kondo-review.c:421
 msgid "Par défaut : tes données sont gardées"
 msgstr ""
 
-#: app/src/kondo-review.c:465
+#: app/src/kondo-review.c:422
 msgid "Réglé pour tout le lot en haut à droite"
 msgstr ""
 
-#: app/src/kondo-review.c:478
+#: app/src/kondo-review.c:435
 msgid "Retirer"
 msgstr ""
 
-#: app/src/kondo-review.c:481
+#: app/src/kondo-review.c:438
 msgid "Retirer ce logiciel de la corbeille"
 msgstr ""
 
-#: app/src/kondo-review.c:497
+#: app/src/kondo-review.c:454
 msgid "Kondo cherche les restes de ce logiciel…"
 msgstr ""
 
-#: app/src/kondo-review.c:504
+#: app/src/kondo-review.c:461
 #, c-format
 msgid "Analyse impossible : %s"
 msgstr ""
 
-#: app/src/kondo-review.c:547
+#: app/src/kondo-review.c:504
 #, c-format
 msgid "%u sur %u cochés"
 msgstr ""
 
-#: app/src/kondo-review.c:549
+#: app/src/kondo-review.c:506
 msgid "Probables"
 msgstr ""
 
-#: app/src/kondo-review.c:550
+#: app/src/kondo-review.c:507
 msgid " · tes données gardées"
 msgstr ""
 
-#: app/src/kondo-review.c:583
+#: app/src/kondo-review.c:540
 #, c-format
 msgid "Sûrs · %s élément supprimé automatiquement"
 msgid_plural "Sûrs · %s éléments supprimés automatiquement"
 msgstr[0] ""
 msgstr[1] ""
 
-#: app/src/kondo-review.c:590
+#: app/src/kondo-review.c:547
 msgid "Masquer le détail"
 msgstr ""
 
-#: app/src/kondo-review.c:590
+#: app/src/kondo-review.c:547
 msgid "Voir le détail"
 msgstr ""
 
-#: app/src/kondo-review.c:619
+#: app/src/kondo-review.c:576
 #, c-format
 msgid "… et %u autres, inscrits au journal"
 msgstr ""
 
-#: app/src/kondo-review.c:630
+#: app/src/kondo-review.c:587
 msgid "Aucun reste trouvé en dehors de l’application."
 msgstr ""
 
-#: app/src/kondo-review.c:767 app/src/kondo-review.c:835
+#: app/src/kondo-review.c:724 app/src/kondo-review.c:792
 #, c-format
 msgid "%u élément à vérifier"
 msgid_plural "%u éléments à vérifier"
 msgstr[0] ""
 msgstr[1] ""
 
-#: app/src/kondo-review.c:771
+#: app/src/kondo-review.c:728
 msgid ""
 "Kondo n’est pas sûr qu’ils n’appartiennent qu’à ces logiciels. Laissés "
 "décochés, ils seront conservés."
 msgstr ""
 
-#: app/src/kondo-review.c:779
+#: app/src/kondo-review.c:736
 msgid "Tout cocher"
 msgstr ""
 
-#: app/src/kondo-review.c:816 app/src/kondo-window.c:271
+#: app/src/kondo-review.c:773 app/src/kondo-simulation.c:560
+#: app/src/kondo-window.c:277
 #, c-format
 msgid "%u logiciel"
 msgid_plural "%u logiciels"
 msgstr[0] ""
 msgstr[1] ""
 
-#: app/src/kondo-review.c:818
+#: app/src/kondo-review.c:775 app/src/kondo-simulation.c:611
 msgid "Corbeille"
 msgstr ""
 
-#: app/src/kondo-review.c:824
+#: app/src/kondo-review.c:781
 #, c-format
 msgid "Libère ≈ %s · %s gardés (données personnelles de %s)"
 msgstr ""
 
-#: app/src/kondo-review.c:827
+#: app/src/kondo-review.c:784
 #, c-format
 msgid "Libère ≈ %s"
 msgstr ""
 
-#: app/src/kondo-review.c:839
+#: app/src/kondo-review.c:796
 #, c-format
 msgid "Désinstaller %u logiciel · %s"
 msgid_plural "Désinstaller %u logiciels · %s"
 msgstr[0] ""
 msgstr[1] ""
 
-#: app/src/kondo-review.c:909
+#: app/src/kondo-review.c:803
+msgid "Kondo termine l’analyse des restes…"
+msgstr ""
+
+#: app/src/kondo-review.c:874
 msgid "Retour"
 msgstr ""
 
-#: app/src/kondo-review.c:913
+#: app/src/kondo-review.c:878
 msgid "Revenir à la liste (Échap)"
 msgstr ""
 
-#: app/src/kondo-review.c:924
+#: app/src/kondo-review.c:889
 msgid "Données personnelles"
 msgstr ""
 
-#: app/src/kondo-review.c:927
+#: app/src/kondo-review.c:892
 msgid "Par défaut, modifiable par logiciel"
 msgstr ""
 
-#: app/src/kondo-review.c:937
+#: app/src/kondo-review.c:902
 msgid "Selon l’éditeur"
 msgstr ""
 
-#: app/src/kondo-review.c:937
+#: app/src/kondo-review.c:902
 msgid "Tout garder"
 msgstr ""
 
-#: app/src/kondo-review.c:937
+#: app/src/kondo-review.c:902 app/src/kondo-run.c:524
 msgid "Tout supprimer"
 msgstr ""
 
-#: app/src/kondo-review.c:987
+#: app/src/kondo-review.c:971
 msgid "Voir"
 msgstr ""
 
-#: app/src/kondo-review.c:1004
+#: app/src/kondo-review.c:988
 msgid "Simuler sans rien supprimer"
 msgstr ""
 
-#: app/src/kondo-review.c:1009
-msgid "Bientôt disponible"
-msgstr ""
-
-#: app/src/kondo-review.c:1018
-msgid ""
-"La suppression arrive dans une prochaine version : rien n’est supprimé pour "
-"l’instant"
-msgstr ""
-
-#: app/src/kondo-window.c:274
+#: app/src/kondo-run.c:355
 #, c-format
-msgid "<span weight=\"500\" foreground=\"#171717\">%s</span> · %s au total"
-msgstr ""
-
-#: app/src/kondo-window.c:293
-#, c-format
-msgid "%u sélectionné"
-msgid_plural "%u sélectionnés"
+msgid "Supprimer %u logiciel (≈ %s)"
+msgid_plural "Supprimer %u logiciels (≈ %s)"
 msgstr[0] ""
 msgstr[1] ""
 
-#: app/src/kondo-window.c:296
-#, c-format
+#: app/src/kondo-run.c:357
 msgid ""
-"<span weight=\"500\">%s</span> <span foreground=\"#737373\">· ≈ %s à "
-"libérer</span>"
+"Une seule autorisation administrateur pour tout le lot. Voici exactement ce "
+"qui va se passer :"
 msgstr ""
 
-#: app/src/kondo-window.c:299
+#: app/src/kondo-run.c:359
+msgid "Voici exactement ce qui va se passer :"
+msgstr ""
+
+#: app/src/kondo-run.c:367
+msgid "avec droits administrateur"
+msgstr ""
+
+#: app/src/kondo-run.c:378
+#, c-format
+msgid ""
+"Lancer le désinstalleur officiel de %s <span foreground=\"#c2410c\" "
+"weight=\"600\">%s</span>"
+msgstr ""
+
+#: app/src/kondo-run.c:381
+#, c-format
+msgid "Lancer le désinstalleur officiel de %s"
+msgstr ""
+
+#: app/src/kondo-run.c:386
+#, c-format
+msgid "Signé %s"
+msgstr ""
+
+#: app/src/kondo-run.c:388
+#, c-format
+msgid "Signé par %s"
+msgstr ""
+
+#: app/src/kondo-run.c:391
+msgid "Éditeur non vérifié · demande de droits séparée"
+msgstr ""
+
+#. Confirmation explicite : signataire différent de l'éditeur affiché.
+#: app/src/kondo-run.c:397
+#, c-format
+msgid ""
+"Je confirme vouloir lancer ce désinstalleur, signé par %s et non par "
+"l’éditeur de %s"
+msgstr ""
+
+#: app/src/kondo-run.c:410
+#, c-format
+msgid "Supprimer %s fichier ou dossier"
+msgid_plural "Supprimer %s fichiers et dossiers"
+msgstr[0] ""
+msgstr[1] ""
+
+#: app/src/kondo-run.c:416
+#, c-format
+msgid ""
+"Supprimer %u clé de registre — <span foreground=\"#15803d\">sauvegardée, "
+"réapplicable si besoin</span>"
+msgid_plural ""
+"Supprimer %u clés de registre — <span foreground=\"#15803d\">sauvegardées, "
+"réapplicables si besoin</span>"
+msgstr[0] ""
+msgstr[1] ""
+
+#: app/src/kondo-run.c:424
+#, c-format
+msgid "Supprimer complètement %u service"
+msgid_plural "Supprimer complètement %u services"
+msgstr[0] ""
+msgstr[1] ""
+
+#: app/src/kondo-run.c:430
+#, c-format
+msgid "Supprimer %u tâche planifiée"
+msgid_plural "Supprimer %u tâches planifiées"
+msgstr[0] ""
+msgstr[1] ""
+
+#: app/src/kondo-run.c:435
+#, c-format
+msgid ""
+"Arrêter et supprimer %u lancement automatique — <span "
+"foreground=\"#15803d\">sauvegardé, réapplicable si besoin</span>"
+msgid_plural ""
+"Arrêter et supprimer %u lancements automatiques — <span "
+"foreground=\"#15803d\">sauvegardés, réapplicables si besoin</span>"
+msgstr[0] ""
+msgstr[1] ""
+
+#: app/src/kondo-run.c:443
+#, c-format
+msgid ""
+"Retirer %u icône(s) du Dock — <span foreground=\"#15803d\">préférences du "
+"Dock sauvegardées</span>"
+msgstr ""
+
+#: app/src/kondo-run.c:448
+#, c-format
+msgid "Oublier %u reçu d’installation"
+msgid_plural "Oublier %u reçus d’installation"
+msgstr[0] ""
+msgstr[1] ""
+
+#: app/src/kondo-run.c:453
+#, c-format
+msgid "<span foreground=\"#c2410c\" weight=\"600\">%u opération %s</span>"
+msgid_plural ""
+"<span foreground=\"#c2410c\" weight=\"600\">%u opérations %s</span>"
+msgstr[0] ""
+msgstr[1] ""
+
+#: app/src/kondo-run.c:468
+msgid "Kondo n’y touchera pas"
+msgstr ""
+
+#: app/src/kondo-run.c:483
+#, c-format
+msgid "Tes données personnelles gardées (%s), selon ton réglage"
+msgstr ""
+
+#: app/src/kondo-run.c:488
+#, c-format
+msgid "%u élément incertain que tu as laissé décoché"
+msgid_plural "%u éléments incertains que tu as laissés décochés"
+msgstr[0] ""
+msgstr[1] ""
+
+#: app/src/kondo-run.c:494
+msgid ""
+"Les préférences et services supprimés, sauvegardés dans le journal avant "
+"suppression"
+msgstr ""
+
+#: app/src/kondo-run.c:495
+msgid ""
+"Les clés de registre, sauvegardées en .reg dans le journal avant suppression"
+msgstr ""
+
+#: app/src/kondo-run.c:504
+msgid ""
+"Action définitive : tout ce qui est listé va disparaître, sans retour en "
+"arrière possible. Seuls les préférences et les services sont sauvegardés et "
+"réapplicables."
+msgstr ""
+
+#: app/src/kondo-run.c:507
+msgid ""
+"Action définitive : tout ce qui est listé va disparaître, sans retour en "
+"arrière possible. Seules les clés de registre sont sauvegardées et "
+"réapplicables."
+msgstr ""
+
+#: app/src/kondo-run.c:520 app/src/kondo-run.c:629 app/src/kondo-run.c:713
+#: app/src/kondo-window.c:731
+msgid "Annuler"
+msgstr ""
+
+#: app/src/kondo-run.c:525
+msgid "Tout supprimer et confirmer avec Touch ID"
+msgstr ""
+
+#: app/src/kondo-run.c:526
+msgid "Tout supprimer et demander les droits à Windows"
+msgstr ""
+
+#: app/src/kondo-run.c:592
+msgid "Autorise le service de Kondo dans macOS"
+msgstr ""
+
+#: app/src/kondo-run.c:593
+msgid ""
+"Pour supprimer ce qui demande les droits administrateur, Kondo passe par un "
+"petit service que macOS te demande d’autoriser une seule fois."
+msgstr ""
+
+#: app/src/kondo-run.c:598
+msgid ""
+"Réglages Système › Général › Ouverture et extensions › Kondo · Autoriser en "
+"arrière-plan"
+msgstr ""
+
+#: app/src/kondo-run.c:603
+msgid ""
+"Il n’agit que sur un lot que tu as confirmé, après Touch ID ou ton mot de "
+"passe, à chaque lot."
+msgstr ""
+
+#: app/src/kondo-run.c:604
+msgid ""
+"Il ne fait rien d’autre : il reste installé, mais attend sans rien faire "
+"entre deux lots."
+msgstr ""
+
+#: app/src/kondo-run.c:605
+msgid "Tu peux le retirer quand tu veux, dans Paramètres de Kondo › Sécurité."
+msgstr ""
+
+#: app/src/kondo-run.c:622
+msgid ""
+"<span weight=\"500\">En attente de ton autorisation…</span> Kondo la détecte "
+"tout seul et passe ensuite à la confirmation."
+msgstr ""
+
+#: app/src/kondo-run.c:633
+msgid "Ouvrir les Réglages"
+msgstr ""
+
+#: app/src/kondo-run.c:709
+msgid "Droits administrateur indisponibles"
+msgstr ""
+
+#: app/src/kondo-run.c:710
+msgid ""
+"Les opérations qui demandent les droits passent par le service de Kondo, qui "
+"n’existe que dans Kondo.app signé. Tu peux continuer sans elles : elles "
+"seront laissées en place et signalées."
+msgstr ""
+
+#: app/src/kondo-run.c:713
+msgid "Continuer sans elles"
+msgstr ""
+
+#: app/src/kondo-run.c:765 app/src/kondo-run.c:1732
+msgid "Supprimé"
+msgstr ""
+
+#: app/src/kondo-run.c:768
+msgid "Lancé"
+msgstr ""
+
+#: app/src/kondo-run.c:771
+msgid "Désinstallé"
+msgstr ""
+
+#: app/src/kondo-run.c:774
+msgid "Arrêté, supprimé"
+msgstr ""
+
+#: app/src/kondo-run.c:777
+msgid "Fermé"
+msgstr ""
+
+#: app/src/kondo-run.c:780
+msgid "Déjà absent"
+msgstr ""
+
+#: app/src/kondo-run.c:842
+msgid "Laissé"
+msgstr ""
+
+#: app/src/kondo-run.c:884
+msgid "droits administrateur indisponibles"
+msgstr ""
+
+#: app/src/kondo-run.c:890 app/src/kondo-run.c:1025
+msgid "Erreur"
+msgstr ""
+
+#: app/src/kondo-run.c:944
+msgid "Toujours ouvert : Kondo y reviendra à la fin"
+msgstr ""
+
+#: app/src/kondo-run.c:1021
+msgid "En cours"
+msgstr ""
+
+#: app/src/kondo-run.c:1023 app/src/kondo-run.c:1098 app/src/kondo-run.c:1638
+msgid "Terminé"
+msgstr ""
+
+#: app/src/kondo-run.c:1027
+msgid "Non touché"
+msgstr ""
+
+#: app/src/kondo-run.c:1029
+msgid "En attente"
+msgstr ""
+
+#: app/src/kondo-run.c:1046
+msgid "libérés"
+msgstr ""
+
+#: app/src/kondo-run.c:1049
+msgid "sur"
+msgstr ""
+
+#: app/src/kondo-run.c:1084
+#, c-format
+msgid "%u sur %u terminés"
+msgstr ""
+
+#: app/src/kondo-run.c:1090
+msgid "libérés sur"
+msgstr ""
+
+#: app/src/kondo-run.c:1101
+msgid "Moins d’une minute restante"
+msgstr ""
+
+#: app/src/kondo-run.c:1102
+#, c-format
+msgid "Environ %d min restantes"
+msgstr ""
+
+#: app/src/kondo-run.c:1104
+msgid "Calcul du temps restant…"
+msgstr ""
+
+#: app/src/kondo-run.c:1110
+#, c-format
+msgid "Arrêter après %s"
+msgstr ""
+
+#: app/src/kondo-run.c:1113
+#, c-format
+msgid "%s sera terminé proprement. %s ne sera pas touché."
+msgstr ""
+
+#: app/src/kondo-run.c:1115
+#, c-format
+msgid "%s sera terminé proprement."
+msgstr ""
+
+#: app/src/kondo-run.c:1122
+#, c-format
+msgid "Désinstallation terminée · %u logiciel"
+msgid_plural "Désinstallation terminée · %u logiciels"
+msgstr[0] ""
+msgstr[1] ""
+
+#: app/src/kondo-run.c:1153
+#, c-format
+msgid "%u action"
+msgid_plural "%u actions"
+msgstr[0] ""
+msgstr[1] ""
+
+#: app/src/kondo-run.c:1209
+#, c-format
+msgid "%s est toujours ouvert"
+msgstr ""
+
+#: app/src/kondo-run.c:1211
+msgid ""
+"Kondo lui a demandé de se fermer trois fois. Tu peux forcer sa fermeture "
+"(les documents non enregistrés seront perdus) ou passer au logiciel "
+"suivant : Kondo y reviendra à la fin du lot."
+msgstr ""
+
+#: app/src/kondo-run.c:1214
+msgid "Passer au suivant"
+msgstr ""
+
+#: app/src/kondo-run.c:1214
+msgid "Forcer la fermeture"
+msgstr ""
+
+#: app/src/kondo-run.c:1242
+msgid "Le lot s’arrêtera après le logiciel en cours."
+msgstr ""
+
+#: app/src/kondo-run.c:1291
+msgid "Tes données personnelles sont gardées"
+msgstr ""
+
+#: app/src/kondo-run.c:1319
+#, c-format
+msgid "Désinstallation en cours · %u logiciel"
+msgid_plural "Désinstallation en cours · %u logiciels"
+msgstr[0] ""
+msgstr[1] ""
+
+#: app/src/kondo-run.c:1326
+msgid "0 action"
+msgstr ""
+
+#: app/src/kondo-run.c:1367
+msgid "Arrêter après ce logiciel"
+msgstr ""
+
+#: app/src/kondo-run.c:1399
+msgid "Quand le lot sera terminé"
+msgstr ""
+
+#: app/src/kondo-run.c:1401
+msgid ""
+"Kondo peut fermer, mettre en veille, redémarrer ou éteindre l’ordinateur "
+"après avoir affiché le ticket."
+msgstr ""
+
+#: app/src/kondo-run.c:1408
+msgid "À la fin :"
+msgstr ""
+
+#: app/src/kondo-run.c:1409
+msgid "Ne rien faire"
+msgstr ""
+
+#: app/src/kondo-run.c:1409
+msgid "Fermer Kondo"
+msgstr ""
+
+#: app/src/kondo-run.c:1409
+msgid "Mettre en veille"
+msgstr ""
+
+#: app/src/kondo-run.c:1410
+msgid "Redémarrer l’ordinateur"
+msgstr ""
+
+#: app/src/kondo-run.c:1410
+msgid "Éteindre l’ordinateur"
+msgstr ""
+
+#: app/src/kondo-run.c:1430
+msgid "Actions en direct"
+msgstr ""
+
+#: app/src/kondo-run.c:1555
+msgid "Ticket Kondo.txt"
+msgstr ""
+
+#: app/src/kondo-run.c:1567
+msgid "Ticket de nettoyage"
+msgstr ""
+
+#: app/src/kondo-run.c:1580
+msgid "LOT ANNULÉ"
+msgstr ""
+
+#: app/src/kondo-run.c:1584
+msgid "Rien n’a été supprimé."
+msgstr ""
+
+#: app/src/kondo-run.c:1586
+msgid "ARTICLE"
+msgstr ""
+
+#: app/src/kondo-run.c:1586
+msgid "GO LIBÉRÉS"
+msgstr ""
+
+#: app/src/kondo-run.c:1596
+#, c-format
+msgid "  données gardées %s"
+msgstr ""
+
+#: app/src/kondo-run.c:1601
+msgid "erreur"
+msgstr ""
+
+#: app/src/kondo-run.c:1605
+msgid "  non touché (lot arrêté)"
+msgstr ""
+
+#: app/src/kondo-run.c:1609
+msgid "aucune"
+msgstr ""
+
+#: app/src/kondo-run.c:1610
+msgid "Erreurs"
+msgstr ""
+
+#: app/src/kondo-run.c:1613
+msgid "Éléments sauvegardés"
+msgstr ""
+
+#: app/src/kondo-run.c:1613
+msgid "Clés de registre sauv."
+msgstr ""
+
+#: app/src/kondo-run.c:1616
+msgid "TOTAL LIBÉRÉ"
+msgstr ""
+
+#: app/src/kondo-run.c:1620
+#, c-format
+msgid "Journal n° %s-%03lld"
+msgstr ""
+
+#: app/src/kondo-run.c:1631
+msgid "Voir le journal technique"
+msgstr ""
+
+#: app/src/kondo-run.c:1635
+msgid "Exporter"
+msgstr ""
+
+#: app/src/kondo-simulation.c:93
+msgid "fermer l’app si elle est ouverte"
+msgstr ""
+
+#: app/src/kondo-simulation.c:97
+#, c-format
+msgid "%s (signé %s)"
+msgstr ""
+
+#: app/src/kondo-simulation.c:100
+#, c-format
+msgid "%s (signé %s, éditeur différent)"
+msgstr ""
+
+#: app/src/kondo-simulation.c:102
+#, c-format
+msgid "%s (non signé)"
+msgstr ""
+
+#: app/src/kondo-simulation.c:105
+#, c-format
+msgid "%s → journal (.reg)"
+msgstr ""
+
+#: app/src/kondo-simulation.c:107
+#, c-format
+msgid "service « %s »"
+msgstr ""
+
+#: app/src/kondo-simulation.c:109
+#, c-format
+msgid "tâche « %s »"
+msgstr ""
+
+#: app/src/kondo-simulation.c:111
+msgid "icône du Dock (préférences du Dock sauvegardées)"
+msgstr ""
+
+#: app/src/kondo-simulation.c:114
+#, c-format
+msgid "reçu d’installation %s"
+msgstr ""
+
+#: app/src/kondo-simulation.c:186
+#, c-format
+msgid "%s fichier"
+msgid_plural "%s fichiers"
+msgstr[0] ""
+msgstr[1] ""
+
+#: app/src/kondo-simulation.c:189
+#, c-format
+msgid "%u clé de registre"
+msgid_plural "%u clés de registre"
+msgstr[0] ""
+msgstr[1] ""
+
+#: app/src/kondo-simulation.c:193
+#, c-format
+msgid "%u service"
+msgid_plural "%u services"
+msgstr[0] ""
+msgstr[1] ""
+
+#: app/src/kondo-simulation.c:197
+#, c-format
+msgid "%u tâche planifiée"
+msgid_plural "%u tâches planifiées"
+msgstr[0] ""
+msgstr[1] ""
+
+#: app/src/kondo-simulation.c:200
+#, c-format
+msgid "%u lancement automatique"
+msgid_plural "%u lancements automatiques"
+msgstr[0] ""
+msgstr[1] ""
+
+#: app/src/kondo-simulation.c:205
+msgid "l’icône du Dock"
+msgstr ""
+
+#: app/src/kondo-simulation.c:208
+msgid "Aucun élément à supprimer."
+msgstr ""
+
+#: app/src/kondo-simulation.c:210
+msgid "Supprime "
+msgstr ""
+
+#: app/src/kondo-simulation.c:213
+msgid " et "
+msgstr ""
+
+#: app/src/kondo-simulation.c:287
+#, c-format
+msgid "Tes données personnelles sont gardées (%s), selon ton réglage."
+msgstr ""
+
+#: app/src/kondo-simulation.c:295
+#, c-format
+msgid "Lance %s, signé %s."
+msgstr ""
+
+#: app/src/kondo-simulation.c:297
+#, c-format
+msgid ""
+"Lance %s, signé par %s et non par l’éditeur affiché : Kondo te demandera de "
+"confirmer."
+msgstr ""
+
+#: app/src/kondo-simulation.c:302
+#, c-format
+msgid "Lance %s, éditeur non vérifié : Kondo demandera les droits séparément."
+msgstr ""
+
+#: app/src/kondo-simulation.c:305
+msgid "Il peut faire des actions que cette simulation ne voit pas."
+msgstr ""
+
+#: app/src/kondo-simulation.c:308
+#, c-format
+msgid "%u opération demande les droits administrateur."
+msgid_plural "%u opérations demandent les droits administrateur."
+msgstr[0] ""
+msgstr[1] ""
+
+#: app/src/kondo-simulation.c:325
+msgid "Vue technique"
+msgstr ""
+
+#: app/src/kondo-simulation.c:329
+#, c-format
+msgid "%u opération"
+msgid_plural "%u opérations"
+msgstr[0] ""
+msgstr[1] ""
+
+#: app/src/kondo-simulation.c:358
+#, c-format
+msgid "%s · administrateur"
+msgstr ""
+
+#: app/src/kondo-simulation.c:375
+#, c-format
+msgid "+ %u autre opération ·"
+msgid_plural "+ %u autres opérations ·"
+msgstr[0] ""
+msgstr[1] ""
+
+#: app/src/kondo-simulation.c:381
+msgid "Tout afficher"
+msgstr ""
+
+#: app/src/kondo-simulation.c:419
+msgid "Exporter le rapport de simulation"
+msgstr ""
+
+#: app/src/kondo-simulation.c:420
+msgid "Simulation Kondo.txt"
+msgstr ""
+
+#: app/src/kondo-simulation.c:441
+msgid "Espace qui serait libéré"
+msgstr ""
+
+#: app/src/kondo-simulation.c:484
+msgid "Ce qui se passera ensuite"
+msgstr ""
+
+#: app/src/kondo-simulation.c:491
+msgid "macOS demande Touch ID ou ton mot de passe, une fois pour le lot"
+msgstr ""
+
+#: app/src/kondo-simulation.c:493
+msgid "Windows demande les droits administrateur, une fois pour le lot"
+msgstr ""
+
+#: app/src/kondo-simulation.c:498
+msgid "Les préférences et services supprimés sont sauvegardés dans le journal"
+msgstr ""
+
+#: app/src/kondo-simulation.c:500
+msgid "Le registre est sauvegardé dans le journal pour pouvoir le restaurer"
+msgstr ""
+
+#: app/src/kondo-simulation.c:504
+#, c-format
+msgid "Le logiciel est supprimé"
+msgid_plural "Les %u logiciels sont supprimés, un par un"
+msgstr[0] ""
+msgstr[1] ""
+
+#: app/src/kondo-simulation.c:508
+msgid "Le ticket de caisse résume ce qui a été fait"
+msgstr ""
+
+#: app/src/kondo-simulation.c:532 app/src/kondo-window.c:305
 #, c-format
 msgid "Désinstaller %u logiciel"
 msgid_plural "Désinstaller %u logiciels"
 msgstr[0] ""
 msgstr[1] ""
 
-#: app/src/kondo-window.c:328
+#: app/src/kondo-simulation.c:541
+msgid "Exporter le rapport"
+msgstr ""
+
+#: app/src/kondo-simulation.c:555
+msgid "Ce que Kondo ferait pour chaque logiciel"
+msgstr ""
+
+#: app/src/kondo-simulation.c:561
+#, c-format
+msgid "%s · %zu opérations simulées"
+msgstr ""
+
+#: app/src/kondo-simulation.c:615
+msgid "Revenir à la corbeille (Échap)"
+msgstr ""
+
+#: app/src/kondo-simulation.c:621
+msgid "Simulation de la désinstallation"
+msgstr ""
+
+#: app/src/kondo-simulation.c:624
+msgid "Aperçu · rien n’a encore été modifié"
+msgstr ""
+
+#: app/src/kondo-simulation.c:673
+msgid ""
+"Simulation de la désinstallation · rien n’a été modifié\n"
+"\n"
+msgstr ""
+
+#: app/src/kondo-simulation.c:682
+msgid " (administrateur)"
+msgstr ""
+
+#: app/src/kondo-window.c:280
+#, c-format
+msgid "<span weight=\"500\" foreground=\"#171717\">%s</span> · %s au total"
+msgstr ""
+
+#: app/src/kondo-window.c:299
+#, c-format
+msgid "%u sélectionné"
+msgid_plural "%u sélectionnés"
+msgstr[0] ""
+msgstr[1] ""
+
+#: app/src/kondo-window.c:302
+#, c-format
+msgid ""
+"<span weight=\"500\">%s</span> <span foreground=\"#737373\">· ≈ %s à "
+"libérer</span>"
+msgstr ""
+
+#: app/src/kondo-window.c:334
 #, c-format
 msgid "Aucun logiciel ne correspond à « %s »."
 msgstr ""
 
-#: app/src/kondo-window.c:330
+#: app/src/kondo-window.c:336
 msgid "Aucun logiciel à afficher."
 msgstr ""
 
-#: app/src/kondo-window.c:520
+#: app/src/kondo-window.c:526
 msgid "estimation"
 msgstr ""
 
-#: app/src/kondo-window.c:549
+#: app/src/kondo-window.c:555
 msgid "Mac"
 msgstr ""
 
-#: app/src/kondo-window.c:549
+#: app/src/kondo-window.c:555
 msgid "Windows"
 msgstr ""
 
-#: app/src/kondo-window.c:624 app/ui/window.ui:295
+#: app/src/kondo-window.c:630 app/ui/window.ui:297
 msgid "Nom"
 msgstr ""
 
-#: app/src/kondo-window.c:629 app/ui/window.ui:150
+#: app/src/kondo-window.c:635 app/ui/window.ui:152
 msgid "Provenance"
 msgstr ""
 
-#: app/src/kondo-window.c:632 app/ui/window.ui:296
+#: app/src/kondo-window.c:638 app/ui/window.ui:298
 msgid "Taille"
 msgstr ""
 
-#: app/src/kondo-window.c:634 app/ui/window.ui:299
+#: app/src/kondo-window.c:640 app/ui/window.ui:301
 msgid "Dernière utilisation"
 msgstr ""
 
-#: app/src/kondo-window.c:636 app/ui/window.ui:298
+#: app/src/kondo-window.c:642 app/ui/window.ui:300
 msgid "Installé le"
 msgstr ""
 
-#: app/src/kondo-window.c:666 app/ui/window.ui:128 app/ui/window.ui:198
+#: app/src/kondo-window.c:672 app/ui/window.ui:130 app/ui/window.ui:200
 msgid "Tous les logiciels"
 msgstr ""
 
-#: app/src/kondo-window.c:719
+#: app/src/kondo-window.c:725
 msgid "Afficher les composants système ?"
 msgstr ""
 
-#: app/src/kondo-window.c:721
+#: app/src/kondo-window.c:727
 msgid ""
 "D’autres logiciels en dépendent. Les supprimer peut empêcher des logiciels, "
 "des périphériques ou macOS de fonctionner."
 msgstr ""
 
-#: app/src/kondo-window.c:723
+#: app/src/kondo-window.c:729
 msgid ""
 "D’autres logiciels en dépendent (pilotes, runtimes Visual C++ et .NET). Les "
 "supprimer peut empêcher des jeux, des pilotes ou Windows de démarrer."
 msgstr ""
 
-#: app/src/kondo-window.c:725
-msgid "Annuler"
-msgstr ""
-
-#: app/src/kondo-window.c:725
+#: app/src/kondo-window.c:731
 msgid "Afficher"
 msgstr ""
 
-#: app/src/kondo-window.c:1088
+#: app/src/kondo-window.c:1247
 #, c-format
 msgid "Kondo n’a pas pu lire la liste des logiciels : %s"
 msgstr ""
 
-#: app/src/kondo-window.c:1291
+#: app/src/kondo-window.c:1308
+msgid "Une désinstallation est en cours"
+msgstr ""
+
+#: app/src/kondo-window.c:1309
+msgid ""
+"Utilise « Arrêter après ce logiciel » : Kondo termine proprement le logiciel "
+"en cours, puis tu pourras fermer."
+msgstr ""
+
+#: app/src/kondo-window.c:1504
 msgid "Installés sur ce Mac"
 msgstr ""
 
-#: app/src/kondo-window.c:1291
+#: app/src/kondo-window.c:1504
 msgid "Installés sur Windows"
 msgstr ""
 
@@ -509,38 +1239,38 @@ msgstr ""
 msgid "Paramètres (bientôt disponibles)"
 msgstr ""
 
-#: app/ui/window.ui:225
+#: app/ui/window.ui:227
 msgid "Tous"
 msgstr ""
 
-#: app/ui/window.ui:252
+#: app/ui/window.ui:254
 msgid "Plus de 1 Go"
 msgstr ""
 
-#: app/ui/window.ui:277
+#: app/ui/window.ui:279
 msgid "Afficher les composants système"
 msgstr ""
 
-#: app/ui/window.ui:284
+#: app/ui/window.ui:286
 msgid "Trier par"
 msgstr ""
 
-#: app/ui/window.ui:297
+#: app/ui/window.ui:299
 msgid "Éditeur"
 msgstr ""
 
-#: app/ui/window.ui:315
+#: app/ui/window.ui:317
 msgid "Tout sélectionner"
 msgstr ""
 
-#: app/ui/window.ui:341
+#: app/ui/window.ui:343
 msgid "Kondo fait l’inventaire de tes logiciels…"
 msgstr ""
 
-#: app/ui/window.ui:403
+#: app/ui/window.ui:405
 msgid "Tout désélectionner"
 msgstr ""
 
-#: app/ui/window.ui:410
+#: app/ui/window.ui:412
 msgid "Revoir la corbeille avant de désinstaller"
 msgstr ""

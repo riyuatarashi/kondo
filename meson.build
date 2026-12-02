@@ -13,8 +13,12 @@ if host not in ['darwin', 'windows']
 endif
 
 subdir('core')
+subdir('helper')
 subdir('tests')
 if get_option('app')
   subdir('po')
   subdir('app')
+  if host == 'darwin'
+    subdir('packaging/mac')
+  endif
 endif

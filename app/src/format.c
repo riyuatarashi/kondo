@@ -2,6 +2,7 @@
 #include "format.h"
 
 #include <glib/gi18n.h>
+#include <string.h>
 
 gint64 kondo_size_base(void)
 {
@@ -87,3 +88,52 @@ char *kondo_format_date(gint64 when)
     return g_strdup_printf("%d %s %d", g_date_time_get_day_of_month(dt),
                            _(months[g_date_time_get_month(dt) - 1]), g_date_time_get_year(dt));
 }
+
+/* Remplace le début d'un chemin par une forme courte (« ~ », « %AppData% »). */
+char *kondo_shorten_path(const char *path)
+{
+#ifdef _WIN32
+    static const struct {
+        const char *var;
+        const char *label;
+    } vars[] = {
+        {"LOCALAPPDATA", "%LocalAppData%"},
+        {"APPDATA", "%AppData%"},
+        {"PROGRAMDATA", "%ProgramData%"},
+        {"USERPROFILE", "%UserProfile%"},
+    };
+    for (size_t i = 0; i < G_N_ELEMENTS(vars); i++) {
+        const char *value = g_getenv(vars[i].var);
+        size_t n = value ? strlen(value) : 0;
+        if (n > 0 && g_ascii_strncasecmp(path, value, n) == 0 && (path[n] == '\\' || path[n] == '\0')) {
+            return g_strconcat(vars[i].label, path + n, NULL);
+        }
+    }
+    return g_strdup(path);
+#else
+    const char *home = g_get_home_dir();
+    size_t n = home ? strlen(home) : 0;
+    if (n > 0 && strncmp(path, home, n) == 0 && (path[n] == '/' || path[n] == '\0')) {
+        return g_strconcat("~", path + n, NULL);
+    }
+    return g_strdup(path);
+#endif
+}
+
+
+/* « 1 846 » avec une espace fine insécable. */
+char *kondo_format_count(gint64 n)
+{
+    char digits[32];
+    g_snprintf(digits, sizeof digits, "%" G_GINT64_FORMAT, n);
+    GString *s = g_string_new(NULL);
+    size_t len = strlen(digits);
+    for (size_t i = 0; i < len; i++) {
+        if (i > 0 && (len - i) % 3 == 0) {
+            g_string_append(s, " ");
+        }
+        g_string_append_c(s, digits[i]);
+    }
+    return g_string_free(s, FALSE);
+}
+

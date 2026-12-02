@@ -7,6 +7,8 @@
     <file alias="fonts/Inter-Regular.ttf">data/fonts/Inter-Regular.ttf</file>
     <file alias="fonts/Inter-Medium.ttf">data/fonts/Inter-Medium.ttf</file>
     <file alias="fonts/Inter-SemiBold.ttf">data/fonts/Inter-SemiBold.ttf</file>
+    <file alias="fonts/JetBrainsMono-Regular.ttf">data/fonts/JetBrainsMono-Regular.ttf</file>
+    <file alias="fonts/JetBrainsMono-Medium.ttf">data/fonts/JetBrainsMono-Medium.ttf</file>
     <file alias="icons/scalable/actions/kondo-search-symbolic.svg">data/icons/search.svg</file>
     <file alias="icons/scalable/actions/kondo-settings-symbolic.svg">data/icons/settings.svg</file>
     <file alias="icons/scalable/actions/kondo-layout-grid-symbolic.svg">data/icons/layout-grid.svg</file>

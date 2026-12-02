@@ -35,8 +35,10 @@ jobs:
         run: meson test -C build --print-errorlogs
 
   macos:
-    name: macOS 15 (Apple Silicon)
-    runs-on: macos-15
+    # Image la plus récente : macos-15 n'est plus attribuée (jobs annulés sans
+    # démarrer). La cible reste macOS 15 et plus récent (ADR-023).
+    name: macOS (Apple Silicon)
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - name: Installer les dépendances

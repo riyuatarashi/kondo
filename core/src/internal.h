@@ -80,6 +80,47 @@ kd_status kd_sys_data_dir(char **out);
  * plus les éléments que le système rattache directement à l'app. */
 kd_status kd_sys_candidates(const kd_app *app, kd_candidate_list *out, const volatile int *cancel);
 
+/* Confiance dans le désinstalleur de `app` (F5.4) ; `signer` reçoit le nom du
+ * signataire (à libérer), ou NULL. Sans désinstalleur : KD_TRUST_NONE. */
+kd_trust kd_sys_uninstaller_trust(const kd_app *app, char **signer);
+
+/* Vrai si supprimer `path` demande les droits administrateur. */
+bool kd_sys_path_needs_admin(const char *path);
+
+/* Crée un dossier s'il n'existe pas (le parent doit exister). */
+kd_status kd_sys_make_dir(const char *path);
+
+/* Opération qui supprime un reste de ce type (plan.c). */
+kd_op_kind kd_op_kind_for(const kd_leftover *l);
+
+/* ---------- Exécution (couche système, ADR-030) ---------- */
+
+bool kd_sys_path_exists(const char *path);
+/* Suppression sans jamais suivre un lien ni une jonction : un lien est
+ * supprimé lui-même, jamais sa cible ; le chemin réel du parent est vérifié
+ * avant de toucher à quoi que ce soit (F5.5). */
+kd_status kd_sys_delete_path(const char *path, const kd_op *op, kd_report_fn report, void *user,
+                             const volatile int *cancel);
+kd_status kd_sys_delete_regkey(const char *key);
+kd_status kd_sys_delete_service(const char *name);
+kd_status kd_sys_delete_task(const char *name);
+kd_status kd_sys_delete_launchd(const char *plist);
+kd_status kd_sys_remove_dock(const char *app_path);
+kd_status kd_sys_forget_receipt(const char *receipt);
+/* Lance le désinstalleur et attend la fin de tous ses processus (F4.1). Avec
+ * `elevate` dans un processus sans droits : demande de droits séparée (F5.4). */
+kd_status kd_sys_run_uninstaller(const kd_app *app, const char *command, bool elevate, const volatile int *cancel);
+/* Demande polie de fermeture (F4.6) ; KD_ERR_BUSY si l'app reste ouverte. */
+kd_status kd_sys_quit_app(const char *location, const char *bundle_id);
+kd_status kd_sys_force_quit(const char *location);
+kd_status kd_sys_backup_regkey(const char *key, const char *file);
+kd_status kd_sys_backup_service(const char *name, const char *file);
+kd_status kd_sys_backup_task(const char *name, const char *file);
+kd_status kd_sys_backup_dock(const char *dir);
+kd_status kd_sys_copy_file(const char *src, const char *dst);
+kd_status kd_sys_end_action(kd_end_action action);
+void kd_sys_harden(void);
+
 /* Séparateur de chemin du système. */
 #ifdef _WIN32
 #define KD_SEP '\\'

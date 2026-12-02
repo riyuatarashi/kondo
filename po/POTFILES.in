@@ -1,4 +1,6 @@
 app/src/format.c
 app/src/kondo-review.c
+app/src/kondo-run.c
+app/src/kondo-simulation.c
 app/src/kondo-window.c
 app/ui/window.ui

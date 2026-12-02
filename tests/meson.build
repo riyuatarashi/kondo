@@ -25,6 +25,11 @@ core_tests = [
   'leftovers/safety',
   'leftovers/personal-nested',
   'leftovers/real',
+  'plan/build',
+  'plan/roundtrip',
+  'delete/never-follows',
+  'delete/refuses-redirected-parent',
+  'db/journal',
 ]
 foreach name : core_tests
   test(name, test_core,

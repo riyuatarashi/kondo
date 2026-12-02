@@ -35,3 +35,4 @@ Nouvel ADR : copier le format d'un ADR existant, prendre le numéro suivant, l'a
 | [ADR-027](ADR-027-installeur-windows-inno-setup.md) | Installeur Windows avec Inno Setup | Accepté |
 | [ADR-028](ADR-028-sauvegardes-avant-suppression-macos.md) | Sauvegardes avant suppression sur macOS | Accepté |
 | [ADR-029](ADR-029-socle-architecture.md) | Socle de l'architecture | Accepté |
+| [ADR-030](ADR-030-execution-lot-processus-administrateur.md) | Exécution d'un lot et protocole du processus administrateur | Accepté |

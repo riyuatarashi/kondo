@@ -9,6 +9,8 @@
 #include "format.h"
 #include "kondo-item.h"
 #include "kondo-review.h"
+#include "kondo-run.h"
+#include "kondo-simulation.h"
 
 /* Largeurs des colonnes, partagées par l'en-tête et les lignes. */
 enum {
@@ -85,6 +87,10 @@ struct _KondoWindow {
     GtkStack *header_center_stack;
     GtkStack *header_end_stack;
     KondoReview *review;
+    KondoSimulation *simulation;
+    KondoRun *run;
+    GtkOverlay *root_overlay;
+    GtkWidget *root_box;
 
     GtkWidget *head_arrows[5]; /* une flèche par clé de tri */
 
@@ -957,17 +963,23 @@ static void on_item_selected_changed(KondoItem *item, GParamSpec *pspec, KondoWi
     g_task_run_in_thread(task, analysis_thread);
 }
 
-static gboolean review_visible(KondoWindow *self)
+/* Ordre des écrans : chaque écran suivant glisse depuis la droite (F2.4). */
+static int page_rank(const char *page)
 {
-    return g_strcmp0(gtk_stack_get_visible_child_name(self->main_stack), "review") == 0;
+    if (g_strcmp0(page, "list") == 0) {
+        return 0;
+    }
+    if (g_strcmp0(page, "review") == 0) {
+        return 1;
+    }
+    return g_strcmp0(page, "simulation") == 0 ? 2 : 3;
 }
 
 static void show_page(KondoWindow *self, const char *page)
 {
-    gboolean review = g_strcmp0(page, "review") == 0;
-    /* La revue glisse depuis la droite et occupe tout l'écran (F2.4). */
-    gtk_stack_set_transition_type(self->main_stack, review ? GTK_STACK_TRANSITION_TYPE_SLIDE_LEFT
-                                                           : GTK_STACK_TRANSITION_TYPE_SLIDE_RIGHT);
+    gboolean forward = page_rank(page) >= page_rank(gtk_stack_get_visible_child_name(self->main_stack));
+    gtk_stack_set_transition_type(self->main_stack, forward ? GTK_STACK_TRANSITION_TYPE_SLIDE_LEFT
+                                                            : GTK_STACK_TRANSITION_TYPE_SLIDE_RIGHT);
     gtk_stack_set_visible_child_name(self->main_stack, page);
     gtk_stack_set_visible_child_name(self->header_start_stack, page);
     gtk_stack_set_visible_child_name(self->header_center_stack, page);
@@ -1019,16 +1031,163 @@ static void on_open_review(KondoWindow *self)
     show_page(self, "review");
 }
 
+/* ---------- Simulation (F6, maquette 07) ---------- */
+
+typedef struct {
+    KondoJobs *jobs;
+    GPtrArray *items;        /* KondoItem* possédés */
+    kd_plan_input *inputs;
+    bool **checked;
+    size_t count;
+} PlanJob;
+
+static void plan_job_free(gpointer data)
+{
+    PlanJob *job = data;
+    for (size_t i = 0; i < job->count; i++) {
+        g_free(job->checked[i]);
+    }
+    g_free(job->checked);
+    g_free(job->inputs);
+    g_ptr_array_unref(job->items);
+    jobs_unref(job->jobs);
+    g_free(job);
+}
+
+static void plan_thread(GTask *task, gpointer source, gpointer data, GCancellable *cancellable)
+{
+    (void)source;
+    (void)cancellable;
+    PlanJob *job = data;
+    kd_plan *plan = NULL;
+    const kd_inventory *inv = kondo_item_get_inventory(job->items->pdata[0]);
+    if (kd_plan_build(inv, job->inputs, job->count, &plan) != KD_OK) {
+        g_task_return_new_error(task, G_IO_ERROR, G_IO_ERROR_FAILED, "%s", kd_last_error());
+        return;
+    }
+    g_task_return_pointer(task, plan, (GDestroyNotify)kd_plan_free);
+}
+
+/* Construit le plan du lot en arrière-plan (signatures vérifiées), à partir
+ * des cases cochées dans la revue. */
+static void build_plan_async(KondoWindow *self, GAsyncReadyCallback done)
+{
+    GPtrArray *items = kondo_review_get_items(self->review);
+    PlanJob *job = g_new0(PlanJob, 1);
+    job->jobs = g_atomic_rc_box_acquire(self->jobs);
+    job->items = g_ptr_array_new_with_free_func(g_object_unref);
+    job->count = items->len;
+    job->inputs = g_new0(kd_plan_input, items->len);
+    job->checked = g_new0(bool *, items->len);
+    for (guint i = 0; i < items->len; i++) {
+        KondoItem *item = items->pdata[i];
+        g_ptr_array_add(job->items, g_object_ref(item));
+        const kd_leftovers *l = kondo_item_get_leftovers(item);
+        job->inputs[i].app = kondo_item_get_index(item);
+        job->inputs[i].leftovers = l;
+        if (l != NULL) {
+            job->checked[i] = g_new0(bool, l->count ? l->count : 1);
+            for (size_t j = 0; j < l->count; j++) {
+                job->checked[i][j] = kondo_item_get_checked(item, (guint)j);
+            }
+            job->inputs[i].checked = job->checked[i];
+        }
+    }
+    g_autoptr(GTask) task = g_task_new(NULL, NULL, done, self);
+    g_task_set_task_data(task, job, plan_job_free);
+    g_task_run_in_thread(task, plan_thread);
+}
+
+static void on_simulation_ready(GObject *source, GAsyncResult *result, gpointer data)
+{
+    (void)source;
+    KondoWindow *self = data;
+    PlanJob *job = g_task_get_task_data(G_TASK(result));
+    g_autoptr(GError) error = NULL;
+    kd_plan *plan = g_task_propagate_pointer(G_TASK(result), &error);
+    if (job->jobs->cancel) {
+        kd_plan_free(plan);
+        return;
+    }
+    if (plan == NULL) {
+        g_warning("Simulation impossible : %s", error ? error->message : "?");
+        return;
+    }
+    kondo_simulation_set_plan(self->simulation, plan, job->items);
+    show_page(self, "simulation");
+}
+
+static void on_review_simulate(gpointer data)
+{
+    KondoWindow *self = data;
+    if (kondo_review_is_ready(self->review)) {
+        build_plan_async(self, on_simulation_ready);
+    }
+}
+
+static void on_simulation_back(gpointer data)
+{
+    show_page(KONDO_WINDOW(data), "review");
+}
+
+/* ---------- Suppression (F4, maquettes 03 à 05) ---------- */
+
+static void on_uninstall_plan_ready(GObject *source, GAsyncResult *result, gpointer data)
+{
+    (void)source;
+    KondoWindow *self = data;
+    PlanJob *job = g_task_get_task_data(G_TASK(result));
+    g_autoptr(GError) error = NULL;
+    kd_plan *plan = g_task_propagate_pointer(G_TASK(result), &error);
+    if (job->jobs->cancel || plan == NULL) {
+        if (plan == NULL && error != NULL) {
+            g_warning("Plan impossible : %s", error->message);
+        }
+        kd_plan_free(plan);
+        return;
+    }
+    kondo_run_confirm(self->run, GTK_WINDOW(self), plan, job->items);
+}
+
+static void on_start_uninstall(gpointer data)
+{
+    KondoWindow *self = data;
+    if (kondo_review_is_ready(self->review) && !kondo_run_is_busy(self->run)) {
+        build_plan_async(self, on_uninstall_plan_ready);
+    }
+}
+
+static void on_run_started(gpointer data)
+{
+    show_page(KONDO_WINDOW(data), "progress");
+}
+
+static void reload_inventory(KondoWindow *self);
+
+/* Ticket refermé : retour à la liste, inventaire relu (les logiciels
+ * désinstallés disparaissent). */
+static void on_run_finished(gpointer data)
+{
+    KondoWindow *self = data;
+    show_page(self, "list");
+    reload_inventory(self);
+}
+
 static gboolean on_escape(GtkWidget *widget, GVariant *args, gpointer data)
 {
     (void)args;
     (void)data;
     KondoWindow *self = KONDO_WINDOW(widget);
-    if (!review_visible(self)) {
-        return FALSE;
+    const char *page = gtk_stack_get_visible_child_name(self->main_stack);
+    if (g_strcmp0(page, "simulation") == 0) {
+        on_simulation_back(self);
+        return TRUE;
     }
-    on_review_back(self);
-    return TRUE;
+    if (g_strcmp0(page, "review") == 0) {
+        on_review_back(self);
+        return TRUE;
+    }
+    return FALSE;
 }
 
 /* ---------- Inventaire (F1.1) ---------- */
@@ -1106,6 +1265,18 @@ static void on_inventory_loaded(GObject *source, GAsyncResult *result, gpointer 
     start_job(self, icons_thread);
 }
 
+static void reload_inventory(KondoWindow *self)
+{
+    g_list_store_remove_all(self->store);
+    self->loaded = FALSE;
+    g_object_set_data(G_OBJECT(self), "sizes-done", NULL);
+    g_autoptr(GPtrArray) none = g_ptr_array_new();
+    kondo_review_set_items(self->review, none);
+    refresh_all(self);
+    g_autoptr(GTask) task = g_task_new(NULL, NULL, on_inventory_loaded, g_atomic_rc_box_acquire(self->jobs));
+    g_task_run_in_thread(task, inventory_thread);
+}
+
 /* ---------- Fenêtre : taille mémorisée, largeur, capture ---------- */
 
 static void save_setting_int(KondoWindow *self, const char *key, int value)
@@ -1131,6 +1302,16 @@ static int load_setting_int(KondoWindow *self, const char *key, int fallback)
 static gboolean on_close_request(GtkWindow *window)
 {
     KondoWindow *self = KONDO_WINDOW(window);
+    /* Pas de fermeture en plein lot : le fichier d'étapes le permettrait,
+     * mais la reprise arrive dans une tranche suivante. */
+    if (self->run != NULL && kondo_run_is_busy(self->run)) {
+        GtkAlertDialog *dialog = gtk_alert_dialog_new("%s", _("Une désinstallation est en cours"));
+        gtk_alert_dialog_set_detail(dialog, _("Utilise « Arrêter après ce logiciel » : Kondo termine proprement le "
+                                              "logiciel en cours, puis tu pourras fermer."));
+        gtk_alert_dialog_show(dialog, window);
+        g_object_unref(dialog);
+        return TRUE;
+    }
     int width, height;
     gtk_window_get_default_size(window, &width, &height);
     save_setting_int(self, "window.width", width);
@@ -1157,7 +1338,7 @@ static gboolean take_screenshot(gpointer data)
             }
         }
         int waited = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(self), "review-wait"));
-        if (!review_visible(self)) {
+        if (g_strcmp0(gtk_stack_get_visible_child_name(self->main_stack), "list") == 0) {
             on_open_review(self);
         }
         /* KONDO_DEMO_SCROLL=600 : fait défiler la revue avant la capture. */
@@ -1166,6 +1347,34 @@ static gboolean take_screenshot(gpointer data)
             GtkWidget *scroller = gtk_widget_get_first_child(kondo_review_get_content(self->review));
             GtkAdjustment *adj = gtk_scrolled_window_get_vadjustment(GTK_SCROLLED_WINDOW(scroller));
             gtk_adjustment_set_value(adj, g_ascii_strtod(scroll, NULL));
+        }
+        /* KONDO_DEMO_PROGRESS=1 (ou =ticket) : progression simulée, rien n'est exécuté. */
+        const char *progress = g_getenv("KONDO_DEMO_PROGRESS");
+        if (progress != NULL && waited == 1) {
+            kondo_run_demo(self->run, kondo_review_get_items(self->review), g_strcmp0(progress, "ticket") == 0);
+            show_page(self, "progress");
+        }
+        /* KONDO_DEMO_CONFIRM=1 : affiche la confirmation (ne supprime rien :
+         * seule l'utilisatrice ou l'utilisateur peut cliquer sur « Tout supprimer »). */
+        if (g_getenv("KONDO_DEMO_CONFIRM") != NULL) {
+            if (waited == 1) {
+                on_start_uninstall(self);
+            }
+            if (waited < 4) {
+                g_object_set_data(G_OBJECT(self), "review-wait", GINT_TO_POINTER(waited + 1));
+                return G_SOURCE_CONTINUE;
+            }
+        }
+        /* KONDO_DEMO_SIMULATE=1 : ouvre ensuite la simulation. */
+        if (g_getenv("KONDO_DEMO_SIMULATE") != NULL) {
+            const char *page = gtk_stack_get_visible_child_name(self->main_stack);
+            if (waited == 1 && g_strcmp0(page, "review") == 0) {
+                on_review_simulate(self);
+            }
+            if (waited >= 1 && g_strcmp0(page, "simulation") != 0) {
+                g_object_set_data(G_OBJECT(self), "review-wait", GINT_TO_POINTER(2));
+                return G_SOURCE_CONTINUE;
+            }
         }
         if (waited < 3) { /* laisse la transition se terminer */
             g_object_set_data(G_OBJECT(self), "review-wait", GINT_TO_POINTER(waited + 1));
@@ -1200,6 +1409,8 @@ static void kondo_window_dispose(GObject *object)
     }
     g_clear_handle_id(&self->refresh_source, g_source_remove);
     g_clear_pointer(&self->review, kondo_review_free);
+    g_clear_pointer(&self->simulation, kondo_simulation_free);
+    g_clear_pointer(&self->run, kondo_run_free);
     /* GtkWindow détache lui-même ses enfants, barre de titre comprise. */
     G_OBJECT_CLASS(kondo_window_parent_class)->dispose(object);
 }
@@ -1251,6 +1462,8 @@ static void kondo_window_class_init(KondoWindowClass *klass)
     BIND(uninstall_label);
     BIND(version_label);
     BIND(main_stack);
+    BIND(root_overlay);
+    BIND(root_box);
     BIND(header_start_stack);
     BIND(header_center_stack);
     BIND(header_end_stack);
@@ -1328,11 +1541,25 @@ static void kondo_window_init(KondoWindow *self)
     gtk_list_box_select_row(self->nav_list, self->nav_all);
 
     /* Écran de revue (maquette 02) et ses deux parties de barre de titre. */
-    self->review = kondo_review_new(on_review_remove, on_review_back, self);
+    self->review = kondo_review_new(on_review_remove, on_review_back, on_review_simulate, on_start_uninstall, self);
     gtk_stack_add_named(self->main_stack, kondo_review_get_content(self->review), "review");
     gtk_stack_add_named(self->header_start_stack, kondo_review_get_header_start(self->review), "review");
     gtk_stack_add_named(self->header_center_stack, gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0), "review");
     gtk_stack_add_named(self->header_end_stack, kondo_review_get_header_end(self->review), "review");
+
+    /* Écran de simulation (maquette 07). */
+    self->simulation = kondo_simulation_new(on_simulation_back, on_start_uninstall, self);
+    gtk_stack_add_named(self->main_stack, kondo_simulation_get_content(self->simulation), "simulation");
+    gtk_stack_add_named(self->header_start_stack, kondo_simulation_get_header_start(self->simulation), "simulation");
+    gtk_stack_add_named(self->header_center_stack, gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0), "simulation");
+    gtk_stack_add_named(self->header_end_stack, gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0), "simulation");
+
+    /* Exécution d'un lot : confirmation, progression, ticket (maquettes 03 à 05). */
+    self->run = kondo_run_new(on_run_started, on_run_finished, self, self->root_overlay, self->root_box);
+    gtk_stack_add_named(self->main_stack, kondo_run_get_content(self->run), "progress");
+    gtk_stack_add_named(self->header_start_stack, gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0), "progress");
+    gtk_stack_add_named(self->header_center_stack, gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0), "progress");
+    gtk_stack_add_named(self->header_end_stack, gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0), "progress");
     gtk_shortcut_controller_add_shortcut(
         GTK_SHORTCUT_CONTROLLER(shortcuts),
         gtk_shortcut_new(gtk_keyval_trigger_new(GDK_KEY_Escape, 0), gtk_callback_action_new(on_escape, NULL, NULL)));

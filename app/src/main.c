@@ -26,6 +26,8 @@ static const char *const font_files[] = {
     "Inter-Regular.ttf",
     "Inter-Medium.ttf",
     "Inter-SemiBold.ttf",
+    "JetBrainsMono-Regular.ttf", /* ticket de caisse (F7.1) */
+    "JetBrainsMono-Medium.ttf",
 };
 
 /* Enregistre une police auprès du système, pour ce processus seulement. */

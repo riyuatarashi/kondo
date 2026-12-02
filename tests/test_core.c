@@ -11,6 +11,7 @@
 #ifdef _WIN32
 #include <direct.h>
 #include <process.h>
+#include <stdlib.h>
 #define make_dir(p) _mkdir(p)
 #define get_pid() _getpid()
 #define SEP "\\"
@@ -443,6 +444,195 @@ static MunitResult test_leftovers_real(const MunitParameter params[], void *data
     return MUNIT_OK;
 }
 
+/* ---------- Plan (F4, F6, ADR-030) ---------- */
+
+static MunitResult test_plan_build(const MunitParameter params[], void *data)
+{
+    (void)params;
+    (void)data;
+    kd_app apps[] = {fake_app("Outil", "Éditeur", "/tmp/kondo-inexistant/Outil.app", "com.editeur.outil")};
+    kd_inventory inv = {apps, 1};
+    kd_leftover items[] = {
+        {KD_LEFTOVER_DIR, KD_ROLE_DATA, KD_CONFIDENCE_PROBABLE, (char *)"/u/data", 10, 2, false, false},
+        {KD_LEFTOVER_LAUNCHD, KD_ROLE_STARTUP, KD_CONFIDENCE_PROBABLE, (char *)"/u/agent.plist", 1, 1, false, false},
+        {KD_LEFTOVER_DIR, KD_ROLE_DATA, KD_CONFIDENCE_UNCERTAIN, (char *)"/u/peut-etre", 5, 1, false, false},
+        {KD_LEFTOVER_DIR, KD_ROLE_APP, KD_CONFIDENCE_SAFE, (char *)"/tmp/kondo-inexistant/Outil.app", 100, 9, false, false},
+        {KD_LEFTOVER_DIR, KD_ROLE_DATA, KD_CONFIDENCE_PROBABLE, (char *)"/u/Saves", 7, 1, true, false},
+    };
+    kd_leftovers left = {items, 5};
+    /* Données décochées : l'incertain (2) et les données personnelles (4). */
+    bool checked[] = {true, true, false, false, false};
+    kd_plan_input in = {0, &left, checked};
+    kd_plan *plan = NULL;
+    munit_assert_int(kd_plan_build(&inv, &in, 1, &plan), ==, KD_OK);
+
+    /* Fermeture de l'app, arrêt du LaunchAgent, puis suppressions. */
+    munit_assert_size(plan->count, ==, 4);
+    munit_assert_int(plan->ops[0].kind, ==, KD_OP_QUIT_APP);
+    munit_assert_int(plan->ops[1].kind, ==, KD_OP_DELETE_LAUNCHD);
+    for (size_t i = 0; i < plan->count; i++) {
+        munit_assert_string_not_equal(plan->ops[i].target, "/u/peut-etre");
+        munit_assert_string_not_equal(plan->ops[i].target, "/u/Saves");
+    }
+    bool has_app = false, has_data = false;
+    for (size_t i = 2; i < plan->count; i++) {
+        munit_assert_int(plan->ops[i].kind, ==, KD_OP_DELETE_PATH);
+        has_app |= strcmp(plan->ops[i].target, "/tmp/kondo-inexistant/Outil.app") == 0; /* sûr : toujours */
+        has_data |= strcmp(plan->ops[i].target, "/u/data") == 0;
+    }
+    munit_assert_true(has_app && has_data);
+    kd_plan_free(plan);
+    return MUNIT_OK;
+}
+
+static MunitResult test_plan_roundtrip(const MunitParameter params[], void *data)
+{
+    (void)params;
+    (void)data;
+    kd_op ops[] = {
+        {KD_OP_RUN_UNINSTALLER, 3, (char *)"HKLM64\\{ABC}", (char *)"\"C:\\X\\unins000.exe\" /S",
+         (char *)"Éditeur\tSAS", -1, 0, true, KD_TRUST_SIGNED},
+        {KD_OP_DELETE_PATH, 3, (char *)"mac:com.x:/Applications/X.app", (char *)"/u/a\\b\nc", NULL, 42, 7, false,
+         KD_TRUST_NONE},
+    };
+    kd_plan plan = {ops, 2};
+    char *text = kd_plan_serialize(&plan);
+    munit_assert_not_null(text);
+    kd_plan *back = NULL;
+    munit_assert_int(kd_plan_parse(text, &back), ==, KD_OK);
+    munit_assert_size(back->count, ==, 2);
+    munit_assert_int(back->ops[0].kind, ==, KD_OP_RUN_UNINSTALLER);
+    munit_assert_size(back->ops[0].app, ==, 3);
+    munit_assert_true(back->ops[0].needs_admin);
+    munit_assert_int(back->ops[0].trust, ==, KD_TRUST_SIGNED);
+    munit_assert_string_equal(back->ops[0].target, "\"C:\\X\\unins000.exe\" /S");
+    munit_assert_string_equal(back->ops[0].detail, "Éditeur\tSAS");
+    munit_assert_string_equal(back->ops[1].target, "/u/a\\b\nc");
+    munit_assert_null(back->ops[1].detail);
+    munit_assert_string_equal(back->ops[0].app_id, "HKLM64\\{ABC}");
+    munit_assert_string_equal(back->ops[1].app_id, "mac:com.x:/Applications/X.app");
+    munit_assert_int64(back->ops[1].size, ==, 42);
+    munit_assert_int64(back->ops[1].files, ==, 7);
+    kd_plan_free(back);
+    free(text);
+
+    /* Un plan mal formé est refusé (le processus administrateur s'y fie). */
+    munit_assert_int(kd_plan_parse("99\t0\t1\t0\t0\t0\t/x\t\tid\n", &back), ==, KD_ERR_INVALID);
+    munit_assert_int(kd_plan_parse("2\t0\t1\t0\t0\t0\t/x\t\t\n", &back), ==, KD_ERR_INVALID); /* sans logiciel */
+    munit_assert_int(kd_plan_parse("2\t0\t1\n", &back), ==, KD_ERR_INVALID);
+    return MUNIT_OK;
+}
+
+/* ---------- Suppression sans suivre les liens (F5.5) ---------- */
+
+/* Lien vers `target` à l'emplacement `link` : lien symbolique sur macOS,
+ * jonction sous Windows (sans droits administrateur). */
+static bool make_link(const char *target, const char *link)
+{
+#ifdef _WIN32
+    char cmd[2048];
+    snprintf(cmd, sizeof cmd, "cmd /c mklink /J \"%s\" \"%s\" >NUL 2>&1", link, target);
+    return system(cmd) == 0;
+#else
+    return symlink(target, link) == 0;
+#endif
+}
+
+static void absolute(const char *rel, char *out, size_t cap)
+{
+#ifdef _WIN32
+    munit_assert_not_null(_fullpath(out, rel, cap));
+#else
+    char buf[4096];
+    munit_assert_not_null(realpath(rel, buf));
+    snprintf(out, cap, "%s", buf);
+#endif
+}
+
+static MunitResult test_delete_never_follows(const MunitParameter params[], void *data)
+{
+    (void)params;
+    (void)data;
+    char rel_root[256], rel_out[256], root[1024], outside[1024], path[1200];
+    temp_dir(rel_root, sizeof rel_root, "del");
+    temp_dir(rel_out, sizeof rel_out, "del-outside");
+    absolute(rel_root, root, sizeof root);
+    absolute(rel_out, outside, sizeof outside);
+    snprintf(path, sizeof path, "%s" SEP "precieux.txt", outside);
+    write_file(path, 100);
+
+    /* Dossier à supprimer : un fichier, un sous-dossier et un lien piégé vers l'extérieur. */
+    char victim[1200], link[1300];
+    snprintf(victim, sizeof victim, "%s" SEP "app", root);
+    munit_assert_int(make_dir(victim), ==, 0);
+    snprintf(path, sizeof path, "%s" SEP "a.bin", victim);
+    write_file(path, 10);
+    snprintf(path, sizeof path, "%s" SEP "sous", victim);
+    munit_assert_int(make_dir(path), ==, 0);
+    snprintf(link, sizeof link, "%s" SEP "piege", victim);
+    if (!make_link(outside, link)) {
+        return MUNIT_SKIP;
+    }
+
+    kd_op op = {KD_OP_DELETE_PATH, 0, (char *)"test", victim, NULL, -1, 1, false, KD_TRUST_NONE};
+    munit_assert_int(kd_op_execute(&op, NULL, NULL, NULL, NULL), ==, KD_OK);
+    munit_assert_false(kd_sys_path_exists(victim));
+    /* La cible du lien est intacte. */
+    snprintf(path, sizeof path, "%s" SEP "precieux.txt", outside);
+    munit_assert_true(kd_sys_path_exists(path));
+    return MUNIT_OK;
+}
+
+static MunitResult test_delete_refuses_redirected_parent(const MunitParameter params[], void *data)
+{
+    (void)params;
+    (void)data;
+    char rel_root[256], root[1024], real_dir[1200], link[1200], path[1300];
+    temp_dir(rel_root, sizeof rel_root, "redir");
+    absolute(rel_root, root, sizeof root);
+    snprintf(real_dir, sizeof real_dir, "%s" SEP "vrai", root);
+    munit_assert_int(make_dir(real_dir), ==, 0);
+    snprintf(path, sizeof path, "%s" SEP "victime.txt", real_dir);
+    write_file(path, 10);
+    /* Un parent remplacé par un lien depuis l'analyse : la suppression est refusée. */
+    snprintf(link, sizeof link, "%s" SEP "lien", root);
+    if (!make_link(real_dir, link)) {
+        return MUNIT_SKIP;
+    }
+    snprintf(path, sizeof path, "%s" SEP "victime.txt", link);
+    kd_op op = {KD_OP_DELETE_PATH, 0, (char *)"test", path, NULL, -1, 1, false, KD_TRUST_NONE};
+    munit_assert_int(kd_op_execute(&op, NULL, NULL, NULL, NULL), ==, KD_ERR_REFUSED);
+    snprintf(path, sizeof path, "%s" SEP "victime.txt", real_dir);
+    munit_assert_true(kd_sys_path_exists(path));
+
+    /* Chemin relatif : refusé. */
+    kd_op rel = {KD_OP_DELETE_PATH, 0, (char *)"test", (char *)"relatif" SEP "x", NULL, -1, 1, false, KD_TRUST_NONE};
+    munit_assert_true(kd_sys_path_exists("relatif") == false);
+    munit_assert_int(kd_sys_delete_path(rel.target, &rel, NULL, NULL, NULL), ==, KD_ERR_REFUSED);
+    return MUNIT_OK;
+}
+
+static MunitResult test_db_journal(const MunitParameter params[], void *data)
+{
+    (void)params;
+    (void)data;
+    char root[256], path[512];
+    temp_dir(root, sizeof root, "journal");
+    snprintf(path, sizeof path, "%s" SEP "kondo.db", root);
+    kd_db *db = NULL;
+    munit_assert_int(kd_db_open(path, &db), ==, KD_OK);
+    int64_t batch = 0, step = 0;
+    munit_assert_int(kd_db_batch_begin(db, &batch), ==, KD_OK);
+    munit_assert_int64(batch, >, 0);
+    kd_op op = {KD_OP_DELETE_PATH, 0, (char *)"id", (char *)"/u/x", NULL, 5, 1, false, KD_TRUST_NONE};
+    munit_assert_int(kd_db_step_begin(db, batch, 1, &op, &step), ==, KD_OK);
+    munit_assert_int(kd_db_step_end(db, step, "done", NULL), ==, KD_OK);
+    munit_assert_int(kd_db_log(db, batch, "Outil", "deleted", "/u/x", 5, "ok"), ==, KD_OK);
+    munit_assert_int(kd_db_batch_end(db, batch, "done", 5), ==, KD_OK);
+    kd_db_close(db);
+    return MUNIT_OK;
+}
+
 static MunitTest tests[] = {
     {"/search/fold", test_fold, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},
     {"/search/matches", test_matches, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},
@@ -457,6 +647,11 @@ static MunitTest tests[] = {
     {"/leftovers/safety", test_leftovers_safety, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},
     {"/leftovers/personal-nested", test_leftovers_personal_nested, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},
     {"/leftovers/real", test_leftovers_real, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},
+    {"/plan/build", test_plan_build, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},
+    {"/plan/roundtrip", test_plan_roundtrip, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},
+    {"/delete/never-follows", test_delete_never_follows, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},
+    {"/delete/refuses-redirected-parent", test_delete_refuses_redirected_parent, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},
+    {"/db/journal", test_db_journal, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},
     {NULL, NULL, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},
 };
 

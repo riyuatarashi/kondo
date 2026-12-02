@@ -45,6 +45,8 @@ void kd_app_clear(kd_app *app)
     free(app->location);
     free(app->icon);
     free(app->bundle_id);
+    free(app->uninstaller);
+    free(app->msi_product);
     memset(app, 0, sizeof *app);
 }
 

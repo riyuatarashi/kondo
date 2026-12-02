@@ -6,7 +6,7 @@ Kondo désinstalle proprement tes logiciels, avec tout ce que la désinstallatio
 - Écrit en C, interface GTK 4.
 - Aucune télémétrie, aucun accès réseau sans ton autorisation.
 
-État : en développement, tranche 1 (liste des logiciels). Rien n'est encore supprimé.
+État : en développement (tranche 3). Kondo simule et désinstalle réellement : à utiliser avec prudence, après une simulation.
 
 ## Compiler
 
@@ -29,6 +29,18 @@ meson compile -C build
 ```
 
 Tests du cœur : `meson test -C build`.
+
+### Droits administrateur sur Mac
+
+Le service administrateur (SMAppService) n'existe que dans un `Kondo.app` signé. Meson assemble `build/packaging/mac/Kondo.app` ; pour le signer avec ton identité Developer ID (jamais versionnée) :
+
+```bash
+meson configure build -Dmac_signing_identity="Developer ID Application: …" -Dmac_team_id=TONEQUIPE
+meson compile -C build
+open build/packaging/mac/Kondo.app
+```
+
+Au premier lot qui demande les droits, macOS te demande d'autoriser le service dans Réglages Système › Général › Ouverture et extensions.
 
 ## Documentation
 

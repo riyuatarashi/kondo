@@ -7,7 +7,7 @@
   - Il n'agit que sur un plan confirmé dans Kondo, et revérifie chaque opération comme sous Windows.
   - Il n'accepte de connexion XPC que d'une application signée par la même équipe Developer ID que lui (exigence de signature du client).
   - À chaque lot, après la modale de confirmation, l'utilisateur s'authentifie auprès de macOS (Touch ID ou mot de passe) ; le service refuse tout plan sans cette authentification. Comme sous Windows, il y a une seule demande par lot.
-  - L'appel à SMAppService est isolé dans une micro-couche Objective-C (un fichier `.m` dans `core/src/mac`) qui expose quelques fonctions C. Le reste du dialogue passe par l'API XPC en C.
+  - L'appel à SMAppService est isolé dans une micro-couche Objective-C (décision du 01/12/2026 : elle porte aussi la fermeture propre d'une app ouverte via NSRunningApplication, F4.6) (un fichier `.m` dans `core/src/mac`) qui expose quelques fonctions C. Le reste du dialogue passe par l'API XPC en C.
 - **Principe ajusté sur macOS** : les droits administrateur ne sont utilisés que pendant un lot confirmé par l'utilisateur, au lieu d'être « jamais conservés ».
 - **Alternatives écartées** : lancement ponctuel en root à chaque lot (API ancienne) ; service désenregistré après chaque lot (réapprobation probable à chaque lot) ; appels en C pur via `objc_msgSend` (verbeux et fragile).
 - **Conséquences** :

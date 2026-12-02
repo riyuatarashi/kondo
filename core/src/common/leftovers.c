@@ -545,6 +545,17 @@ kd_status kd_leftovers_classify(const kd_inventory *inv, size_t index, const kd_
                 item.files = files > 0 ? files : 1;
             }
         }
+        /* Conteneur volumineux (images, volumes…) : montré plutôt que supprimé
+         * en silence. Au-delà de 5 Go Probable, de 30 Go Incertain
+         * (décision du 01/12/2026). */
+        if (c->role == KD_ROLE_CONTAINER && item.size > 0) {
+            const int64_t go = 1000LL * 1000 * 1000;
+            if (item.size > 30 * go) {
+                item.confidence = KD_CONFIDENCE_UNCERTAIN;
+            } else if (item.size > 5 * go && item.confidence == KD_CONFIDENCE_SAFE) {
+                item.confidence = KD_CONFIDENCE_PROBABLE;
+            }
+        }
         item.location = kd_strdup(c->location);
         if (item.location == NULL) {
             st = kd_fail(KD_ERR_NOMEM, "mémoire insuffisante");
